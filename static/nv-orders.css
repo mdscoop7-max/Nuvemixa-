@@ -1,0 +1,85 @@
+/* NUVEMIXA dashboard: Bestellingen, Retourbeheer, Terugbetalingen, Leveranciersinstellingen. Bouwt op .panel/.admin-table. */
+.nvo{display:grid;gap:18px;min-width:0}
+.nvo .panel{margin:0}
+.nvo-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.nvo-head h1{margin:4px 0 0;font-size:clamp(26px,3vw,36px);letter-spacing:-.8px}
+.nvo-tabs{display:flex;gap:6px;flex-wrap:wrap}
+.nvo-tabs a{padding:9px 14px;border-radius:999px;background:#fff;border:1px solid #d7e5f6;font-size:13px;font-weight:750;color:#21456f}
+.nvo-tabs a.active,.nvo-tabs a:hover{background:#0757bd;color:#fff;border-color:#0757bd}
+.nvo-modes{display:flex;gap:8px;flex-wrap:wrap}
+.nvo-pill.ok{background:#e3f7ec;color:#11673a}.nvo-pill.warn{background:#fff3dc;color:#8a5300}.nvo-pill.bad{background:#fde7e5;color:#9d1c12}.nvo-pill.test{background:#efe9ff;color:#5531b8}
+.nvo-flash.nvo-error{background:#fdecea;border-color:#f3b8b2;color:#7a1a12}
+.nvo-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:12px 0}
+.nvo-card{display:flex;flex-direction:column;gap:8px;align-items:flex-start;border:1px solid #e1ecf8;border-radius:14px;padding:14px;background:#fbfdff}
+.nvo-card small{color:#61738d;line-height:1.45}.nvo-big{font-size:24px;font-weight:850}
+.nvo-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.nvo button,.nvo .button{min-height:42px;border:0;border-radius:10px;padding:0 16px;background:#0757bd;color:#fff;font-weight:750;font-size:13px}
+.nvo button.secondary{background:#e8f1ff;color:#0757bd}
+.nvo button[disabled]{opacity:.55;cursor:not-allowed}
+.nvo-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.nvo-toolbar input,.nvo-toolbar select,.nvo .nv-admin-form input,.nvo .nv-admin-form select,.nvo .nv-admin-form textarea,.nvo-inline input,.nvo-inline select{min-height:42px;border:1px solid #d4e5f8;border-radius:10px;padding:0 12px;background:#fff;font:inherit;font-size:13px;color:#152e4c;max-width:100%}
+.nvo .nv-admin-form textarea{padding:10px 12px;min-height:80px}
+.nvo-grow{flex:1 1 240px}.nvo-grow input{width:100%}
+.nvo .nv-admin-form{display:grid;gap:10px;align-content:start}
+.nvo .nv-admin-form label{display:grid;gap:5px;font-size:12px;font-weight:700;color:#304865}
+.nvo .nv-admin-form h3{margin:0;font-size:15px}.nvo .nv-admin-form p{margin:0;font-size:12px}
+.nvo-check{display:flex!important;grid-template-columns:none!important;align-items:center;gap:8px!important;font-weight:600!important}
+.nvo-check input{min-height:auto!important;width:18px;height:18px}
+.nvo-inline{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:8px 0}
+.nvo-inline label{display:grid;gap:4px;font-size:12px;font-weight:700;color:#304865}
+.nvo-forms{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:12px 0}
+.nvo-forms>form{border:1px solid #e1ecf8;border-radius:14px;padding:14px;background:#fbfdff}
+.nvo-grid{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
+.nvo-detail{border:2px solid #b9d6fb}
+.nvo-detail h2{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.nvo-detail h3{font-size:15px;margin:18px 0 8px}
+.nvo-dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:12px 0}
+.nvo-dl div{background:#f6faff;border-radius:12px;padding:10px 12px}
+.nvo-dl dt{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:#61738d;font-weight:800}
+.nvo-dl dd{margin:4px 0 0;font-size:13px;font-weight:650;overflow-wrap:anywhere}
+.nvo-list,.nvo-files{margin:0;padding-left:18px;display:grid;gap:6px;font-size:13px}
+.nvo-timeline{list-style:none;margin:0;padding:0 0 0 16px;border-left:3px solid #d7e5f6;display:grid;gap:10px;font-size:13px}
+.nvo-timeline li{position:relative}.nvo-timeline li::before{content:"";position:absolute;left:-23px;top:4px;width:11px;height:11px;border-radius:50%;background:#0757bd;border:2px solid #fff}
+.nvo-origin{display:inline-block;border-radius:6px;padding:1px 7px;font-size:11px;font-weight:800}
+.nvo-origin.auto{background:#e3f2ff;color:#0757bd}.nvo-origin.manual{background:#fff3dc;color:#8a5300}.nvo-origin.test{background:#efe9ff;color:#5531b8}
+.nvo-level{display:inline-block;border-radius:999px;padding:4px 10px;font-size:11px;font-weight:800}
+.nvo-level.groen{background:#e3f7ec;color:#11673a}.nvo-level.oranje{background:#fff0d6;color:#9a5b00}.nvo-level.rood{background:#fde2df;color:#a3150b}
+.nvo-row-rood td:first-child{box-shadow:inset 4px 0 #d93025}.nvo-row-oranje td:first-child{box-shadow:inset 4px 0 #f29900}
+.nvo-actions-row td{background:#f8fbff}
+.nvo-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.nvo-metric{display:flex;flex-direction:column;gap:6px;background:#fff;border:1px solid #e4edf7;border-radius:16px;padding:14px;box-shadow:0 8px 28px #2364aa09;color:#1d3352}
+.nvo-metric span{font-size:12px;font-weight:750;color:#4d6382}.nvo-metric b{font-size:28px;letter-spacing:-.6px}
+.nvo-metric small{color:#5531b8;font-size:11px}
+.nvo-metric.warn{border-color:#ffd79a}.nvo-metric.bad{border-color:#f6b0aa}.nvo-metric.ok{border-color:#a9e2c0}
+a.nvo-metric:hover{border-color:#0757bd}
+.nvo-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.nvo-mini{min-width:0!important}
+.nvo-bar{display:inline-block;vertical-align:middle;width:60px;height:6px;border-radius:3px;margin-right:6px;background:linear-gradient(90deg,#0757bd var(--p),#e3ecf7 var(--p))}
+.nvo-supplier-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.nvo-supplier{border:1px solid #e1ecf8;border-radius:16px;padding:16px;background:#fbfdff;display:grid;gap:10px;align-content:start}
+.nvo-supplier header{display:flex;justify-content:space-between;gap:10px;align-items:center}.nvo-supplier h3{margin:0;font-size:17px}
+.nvo-sub{font-size:12px;color:#61738d;margin:0}
+.nvo-err{color:#a3150b}
+.nvo-legend{font-size:12px;margin-top:10px}
+.nvo-template{border-top:1px solid #e2edf9;padding:10px 0}.nvo-template summary{cursor:pointer;display:flex;gap:10px;align-items:center}
+.nvo-preview{width:100%;min-height:460px;border:1px solid #e2edf9;border-radius:12px;background:#f7fbff}
+@media (max-width:760px){
+  .nvo-table{min-width:0!important}
+  .nvo-table thead{display:none}
+  .nvo-table tr{display:grid;grid-template-columns:1fr;border-bottom:1px solid #e2edf9;padding:8px 0}
+  .nvo-table td{display:grid;grid-template-columns:118px minmax(0,1fr);gap:8px;border:0!important;padding:5px 8px!important}
+  .nvo-table td::before{content:attr(data-label);font-size:11px;font-weight:800;color:#61738d;text-transform:uppercase}
+  .nvo-table td[colspan]{display:block}.nvo-table td[colspan]::before{content:none}
+  .nvo-forms,.nvo-supplier-grid{grid-template-columns:1fr}
+  .nvo-head{align-items:flex-start}
+}
+.nvo .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.nvo-toolbar label{display:block;margin:0;font-weight:400}
+.nvo-toolbar select{min-width:170px}
+/* Binnen Bestellingen/Leveranciers: formulieren altijd verticaal (overschrijft de algemene horizontale nv-admin-form) */
+.nvo .nv-admin-form{display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:10px!important;align-items:stretch!important}
+.nvo .nv-admin-form.nvo-grid{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))!important}
+.nvo .nv-admin-form>*{grid-column:auto!important;width:auto!important;max-width:100%}
+.nvo .nv-admin-form label>input,.nvo .nv-admin-form label>select,.nvo .nv-admin-form label>textarea{width:100%!important}
+.nvo .nv-admin-form button{justify-self:start}
+.nvo .nvo-inline{display:flex!important;flex-wrap:wrap;align-items:flex-end}

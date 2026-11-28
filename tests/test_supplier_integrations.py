@@ -124,7 +124,7 @@ def test_connect_test_activate_deactivate_flow(administrator, monkeypatch, isola
     # De sleutel en het token staan nooit in de database of in de pagina
     raw = sqlite3.connect(isolated).execute("SELECT payload FROM research_cache").fetchall()
     assert raw and all(KEY not in r[0] and "TOKEN-123" not in r[0] for r in raw)
-    page = administrator.get("/dashboard?section=leveranciers").get_data(as_text=True)
+    page = administrator.get("/dashboard?section=leverancierskoppelingen").get_data(as_text=True)
     assert KEY not in page and "TOKEN-123" not in page and "NUVEMIXA_CJ_API_KEY" in page
 
 
@@ -194,7 +194,7 @@ def test_research_job_includes_cj_only_when_active(administrator, monkeypatch):
 
 
 def test_leveranciers_page_shows_management_and_honest_texts(administrator):
-    page = administrator.get("/dashboard?section=leveranciers").get_data(as_text=True)
+    page = administrator.get("/dashboard?section=leverancierskoppelingen").get_data(as_text=True)
     block = page.split('id="nv-koppelingen"')[1].split("</section>")[0]
     for text in ("CJdropshipping", "EPROLO", "SaleHoo", "Leveranciersgids, geen leverancier", "Verbinding instellen",
                  "Verbinding testen", "Activeren", "Deactiveren", "Producten vergelijken", "Website bezoeken",

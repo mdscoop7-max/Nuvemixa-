@@ -1,0 +1,77 @@
+{# Leveranciers → Leverancierskoppelingen / Verzendinstellingen / Retourinstellingen (per leverancier) #}
+{% set ov = orders_view %}
+<link rel="stylesheet" href="{{ url_for('static', filename='nv-orders.css') }}?v={{ nv_static_version('nv-orders.css') }}">
+<div class="nvo">
+{% for category, message in get_flashed_messages(with_categories=true) %}<p class="notice nvo-flash nvo-{{ category }}" role="{{ 'status' if category == 'success' else 'alert' }}">{{ message }}</p>{% endfor %}
+{% macro csrf() %}<input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+{% macro pill(text, kind='') %}<span class="state-pill nvo-pill {{ kind }}">{{ text }}</span>{% endmacro %}
+<header class="nvo-head">
+  <nav class="nvo-tabs" aria-label="Leveranciers">{% for key, label in [('leveranciers','Alle leveranciers'),('leverancierskoppelingen','Leverancierskoppelingen'),('verzendinstellingen','Verzendinstellingen'),('retourinstellingen','Retourinstellingen')] %}<a href="{{ url_for('control', section=key) }}"{% if ov.section == key %} aria-current="page" class="active"{% endif %}>{{ label }}</a>{% endfor %}</nav></header>
+{% if ov.error %}<section class="panel"><p class="notice" role="alert">{{ ov.error }}</p></section>{% else %}
+
+{% if ov.section == 'leverancierskoppelingen' %}
+{% include "_dashboard_supplier_links.html" %}
+<section class="panel">
+  <h2>Retouraanmelding per leverancier</h2>
+  <p>Kies per leverancier hoe retouren worden aangemeld: <b>handmatig</b> vanuit Retourbeheer, <b>automatisch via e-mail</b> of <b>automatisch via API</b>. API-sleutels staan alleen als omgevingsvariabele op Render (naam begint met <code>NUVEMIXA_SUPPLIER_</code>); vul hier alleen de naam in, nooit de sleutel. Automatisch aanmelden kan pas aan na een geslaagde verbindingstest. Een aangemelde retour geldt pas als ‘bevestigd’ na een echte bevestiging van de leverancier.</p>
+  {% if not ov.supplier_settings %}<p class="notice">Nog geen leveranciers. Voeg ze toe onder <a href="{{ url_for('control', section='leveranciers') }}">Alle leveranciers</a>.</p>{% endif %}
+  <div class="nvo-supplier-grid">
+  {% for s in ov.supplier_settings %}
+  <article class="nvo-supplier">
+    <header><h3>{{ s.name }}</h3>{{ pill(s.connection_status, 'ok' if s.connection_status == 'Verbonden' else ('bad' if s.connection_status == 'Verbindingsfout' else 'warn')) }}</header>
+    <p class="nvo-sub">{{ ov.methods[s.method] }} · Automatisch aanmelden: <b>{{ 'aan' if s.auto_return else 'uit' }}</b> · Statussynchronisatie: <b>{{ 'aan' if s.status_sync else 'uit' }}</b>{% if s.last_test_at %}<br>Laatste test {{ s.last_test_at[:16]|replace('T',' ') }}: {{ s.last_test_result }}{% endif %}</p>
+    {% if s.method == 'api' and s.api_key_env and not s.api_key_present %}<p class="notice">Nog activeren: zet <code>{{ s.api_key_env }}</code> als omgevingsvariabele op Render.</p>{% endif %}
+    {% if ov.is_owner %}
+    <form method="post" action="{{ url_for('nv_orders.supplier_save', slug=s.slug, group='koppeling') }}" class="nv-admin-form nvo-grid">{{ csrf() }}<input type="hidden" name="name" value="{{ s.name }}">
+      <label>Aanmeldmethode<select name="method">{% for k, v in ov.methods.items() %}<option value="{{ k }}"{% if s.method == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+      <label>Retour-e-mailadres leverancier<input type="email" name="return_email" value="{{ s.return_email }}" maxlength="254" placeholder="returns@leverancier.com"></label>
+      <label>API-adres (HTTPS)<input type="url" name="api_base_url" value="{{ s.api_base_url }}" placeholder="https://api.leverancier.com/v1"></label>
+      <label>Naam omgevingsvariabele API-sleutel<input name="api_key_env" value="{{ s.api_key_env }}" placeholder="NUVEMIXA_SUPPLIER_{{ s.slug|upper|replace('-','_') }}_KEY" pattern="NUVEMIXA_SUPPLIER_[A-Z0-9_]{2,40}"></label>
+      <label>Pad retour aanmelden<input name="api_return_path" value="{{ s.api_return_path }}"></label>
+      <label>Pad status (met {rma})<input name="api_status_path" value="{{ s.api_status_path }}"></label>
+      <label>Pad verbindingstest<input name="api_health_path" value="{{ s.api_health_path }}"></label>
+      <label class="nvo-check"><input type="checkbox" name="auto_return" value="1"{% if s.auto_return %} checked{% endif %}{% if s.connection_status != 'Verbonden' %} disabled title="Eerst een geslaagde verbindingstest"{% endif %}> Automatische retouraanmelding aan</label>
+      <label class="nvo-check"><input type="checkbox" name="status_sync" value="1"{% if s.status_sync %} checked{% endif %}> Automatische statussynchronisatie (alleen API)</label>
+      <button type="submit">Opslaan</button></form>
+    <form method="post" action="{{ url_for('nv_orders.supplier_test', slug=s.slug) }}">{{ csrf() }}<button type="submit" class="secondary">Verbinding testen</button></form>
+    {% else %}<p class="nvo-sub">Alleen de eigenaar kan koppelingen wijzigen.</p>{% endif %}
+  </article>{% endfor %}
+  </div>
+</section>
+
+{% elif ov.section == 'verzendinstellingen' %}
+<section class="panel"><h2>Verzendinstellingen per leverancier</h2><p>Bepaalt de standaardvervoerder, waar trackingcodes vandaan komen en de verwachte doorlooptijd (voor vertragingssignalen in Track &amp; Trace).</p>
+<div class="nvo-supplier-grid">{% for s in ov.supplier_settings %}
+  <article class="nvo-supplier"><header><h3>{{ s.name }}</h3></header>
+  <form method="post" action="{{ url_for('nv_orders.supplier_save', slug=s.slug, group='verzending') }}" class="nv-admin-form nvo-grid">{{ csrf() }}<input type="hidden" name="name" value="{{ s.name }}">
+    <label>Standaardvervoerder<select name="carrier_default"><option value="">—</option>{% for k, c in ov.carriers.items() %}<option value="{{ k }}"{% if s.carrier_default == k %} selected{% endif %}>{{ c[0] }}</option>{% endfor %}</select></label>
+    <label>Trackingcodes ophalen via<select name="tracking_source">{% for k, v in [('handmatig','Handmatige invoer'),('leverancier_api','Leverancierskoppeling (API)'),('vervoerder','Trackingprovider / vervoerder')] %}<option value="{{ k }}"{% if s.tracking_source == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+    <label>Verwerkingstijd (dagen)<input type="number" name="handling_days" min="0" max="60" value="{{ s.handling_days }}"></label>
+    <label>Levertijd na verzending (dagen)<input type="number" name="delivery_days" min="0" max="90" value="{{ s.delivery_days }}"></label>
+    <button type="submit"{% if not ov.can_manage and not ov.is_owner %} disabled{% endif %}>Opslaan</button></form></article>
+{% else %}<p>Nog geen leveranciers.</p>{% endfor %}</div></section>
+
+{% elif ov.section == 'retourinstellingen' %}
+<section class="panel"><h2>Retourinstellingen per leverancier</h2><p>Deze gegevens gebruikt Retourbeheer voor de retourinstructies aan de klant. De afhandeling zelf gebeurt onder <a href="{{ url_for('control', section='retourbeheer') }}">Bestellingen → Retourbeheer</a>.</p>
+<div class="nvo-supplier-grid">{% for s in ov.supplier_settings %}
+  <article class="nvo-supplier"><header><h3>{{ s.name }}</h3></header>
+  <form method="post" action="{{ url_for('nv_orders.supplier_save', slug=s.slug, group='retour') }}" class="nv-admin-form nvo-grid">{{ csrf() }}<input type="hidden" name="name" value="{{ s.name }}">
+    <label>Retouradres<textarea name="return_address" rows="3" maxlength="600">{{ s.return_address }}</textarea></label>
+    <label>Magazijnland (2 letters)<input name="warehouse_country" value="{{ s.warehouse_country }}" maxlength="2" pattern="[A-Za-z]{2}" placeholder="NL"></label>
+    <label>Retourvoorwaarden leverancier<textarea name="return_conditions" rows="3" maxlength="2000">{{ s.return_conditions }}</textarea></label>
+    <label>Retourkosten (€)<input name="return_costs" inputmode="decimal" value="{{ '%.2f'|format(s.return_costs_cents/100) }}"></label>
+    <label>Retourlabels<select name="return_label">{% for k, v in [('geen','Geen label'),('leverancier','Label van leverancier'),('nuvemixa','Label via NUVEMIXA')] %}<option value="{{ k }}"{% if s.return_label == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+    <label class="nvo-check"><input type="checkbox" name="rma_required" value="1"{% if s.rma_required %} checked{% endif %}> Leverancier werkt met retournummer / RMA</label>
+    <button type="submit">Opslaan</button></form></article>
+{% else %}<p>Nog geen leveranciers.</p>{% endfor %}</div></section>
+<section class="panel"><h2>Product ↔ leverancier</h2><p>Elke bestelregel moet aan een leverancier gekoppeld zijn, zodat retouren automatisch per leverancier worden gesplitst en doorgestuurd.</p>
+  {% if ov.unmapped %}<p class="notice">Nog niet gekoppeld: {% for u in ov.unmapped %}<code>{{ 'sku:' ~ u.sku if u.sku else 'id:' ~ u.product_id }}</code> ({{ u.name }}){{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+  <form method="post" action="{{ url_for('nv_orders.supplier_map_product') }}" class="nv-admin-form nvo-inline">{{ csrf() }}
+    <label>Product<input name="product_key" required placeholder="sku:ABC-123 of id:42" pattern="(sku|id):[A-Za-z0-9._-]{1,60}"></label>
+    <label>Leverancier<select name="supplier_slug" required>{% for slug, name in ov.suppliers.items() %}<option value="{{ slug }}">{{ name }}</option>{% endfor %}</select></label>
+    <button type="submit">Koppelen</button></form>
+  <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Product</th><th>Leverancier</th><th>Bijgewerkt</th></tr></thead><tbody>{% for m in ov.mappings %}<tr><td><code>{{ m.product_key }}</code></td><td>{{ ov.suppliers.get(m.supplier_slug, m.supplier_slug) }}</td><td>{{ m.updated_at[:10] }}</td></tr>{% else %}<tr><td colspan="3">Nog geen koppelingen.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+{% endif %}
+{% endif %}
+</div>

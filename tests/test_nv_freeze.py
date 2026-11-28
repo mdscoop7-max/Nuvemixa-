@@ -1,4 +1,5 @@
 import hashlib
+import re
 import sqlite3
 from contextlib import closing
 from pathlib import Path
@@ -81,7 +82,7 @@ def test_blocked_routes_answer_503_and_change_nothing(administrator, storage, mo
     for rule in dashboard.app.url_map.iter_rules():
         if rule.endpoint not in blocked or "POST" not in rule.methods:
             continue
-        url = rule.rule
+        url = re.sub(r"<int:\w+>", "1", rule.rule)   # routes met een numeriek kenmerk (bijv. /retouren/<int:id>/...)
         response = administrator.post(url, data={"_csrf_token": CSRF_TOKEN})
         assert response.status_code == 503, rule.endpoint
         assert response.headers["Retry-After"] == "120"
