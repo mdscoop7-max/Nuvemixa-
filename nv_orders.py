@@ -225,7 +225,14 @@ def create_order(db, data, lines, actor, source):
     audit(db, actor, "bestelling_aangemaakt", "bestelling", number, {"bron": source, "regels": len(lines)})
     order = one(db.execute("SELECT * FROM nv_orders WHERE id = ?", (order_id,)))
     queue_email(db, "bestelling_ontvangen", order, None, {}, f"order:{order_id}:ontvangen")
+    _finance(db, "post_order", order)
     return order, True
+
+
+def _finance(db, name, record):
+    """Boekt automatisch in de centrale administratie (nv_finance), in dezelfde transactie."""
+    import nv_finance
+    getattr(nv_finance, name)(db, record)
 
 
 def product_supplier(db, product_id, sku=""):
@@ -296,6 +303,7 @@ def set_delivered(db, order_id, when, actor, origin="handmatig"):
         raise OrderError("Ongeldige leverdatum.")
     stamp = day.isoformat() + "T12:00:00Z"
     db.execute("UPDATE nv_orders SET delivered_at = ?, status = 'Afgeleverd', updated_at = ? WHERE id = ?", (stamp, now(), order_id))
+    _finance(db, "post_order", one(db.execute("SELECT * FROM nv_orders WHERE id = ?", (order_id,))))
     audit(db, actor, "levering_geregistreerd", "bestelling", order_id, {"datum": day.isoformat(), "herkomst": origin})
 
 
@@ -1129,6 +1137,7 @@ def create_refund(db, return_id, amount_cents, shipping_cents, nonce, actor, oth
     if row is None:
         raise OrderError("Deze terugbetaling is al aangemaakt (dubbele klik voorkomen).")
     set_return_status(db, return_id, "Terugbetaling in behandeling", "handmatig", actor, f"{kind.capitalize()} terugbetaling {euro(amount)} aangemaakt.")
+    _finance(db, "post_refund", one(db.execute("SELECT * FROM nv_refunds WHERE id = ?", (row["id"],))))
     audit(db, actor, "terugbetaling_aangemaakt", "terugbetaling", row["id"], {"retour": ret["return_number"], "bedrag": amount, "soort": kind})
     return row["id"]
 
@@ -1190,6 +1199,7 @@ def _apply_mollie_status(db, refund_id, mollie_status, actor):
         _refund_completed(db, refund, "betaalprovider", actor)
     elif mollie_status in ("failed", "canceled"):
         db.execute("UPDATE nv_refunds SET status = 'mislukt', error = ? WHERE id = ?", (f"Mollie-status: {mollie_status}", refund_id))
+        _finance(db, "post_refund", one(db.execute("SELECT * FROM nv_refunds WHERE id = ?", (refund_id,))))
         if refund["return_id"]:
             set_return_status(db, refund["return_id"], "Terugbetaling vereist", "betaalprovider", actor, f"Mollie meldt: {mollie_status}.")
     else:
@@ -1197,6 +1207,7 @@ def _apply_mollie_status(db, refund_id, mollie_status, actor):
 
 
 def _refund_completed(db, refund, origin, actor):
+    _finance(db, "post_refund", one(db.execute("SELECT * FROM nv_refunds WHERE id = ?", (refund["id"],))))
     if refund["return_id"]:
         set_return_status(db, refund["return_id"], "Terugbetaald", origin, actor, f"Terugbetaling {euro(refund['amount_cents'])} bevestigd.")
         ret = one(db.execute("SELECT * FROM nv_returns WHERE id = ?", (refund["return_id"],)))

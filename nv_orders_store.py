@@ -92,6 +92,32 @@ TABLES = {
         entity_id text NOT NULL DEFAULT '', detail text NOT NULL DEFAULT ''""",
     "nv_settings": """
         key text PRIMARY KEY, value text NOT NULL, updated_at text NOT NULL, updated_by text NOT NULL DEFAULT ''""",
+    # Centrale financiële administratie (Beheer → Administratie). Bedragen in centen, positief = inkomsten.
+    "fin_entries": """
+        id {ID}, entry_key text NOT NULL UNIQUE, is_test integer NOT NULL DEFAULT 0, kind text NOT NULL, state text NOT NULL,
+        occurred_on text NOT NULL, amount_cents bigint NOT NULL, vat_cents bigint NOT NULL DEFAULT 0, vat_rate_bps integer NOT NULL DEFAULT 0,
+        country text NOT NULL DEFAULT '', vat_scheme text NOT NULL DEFAULT '', order_ref text NOT NULL DEFAULT '',
+        return_ref text NOT NULL DEFAULT '', invoice_ref text NOT NULL DEFAULT '', payment_ref text NOT NULL DEFAULT '',
+        refund_ref text NOT NULL DEFAULT '', bank_ref text NOT NULL DEFAULT '', counterparty text NOT NULL DEFAULT '',
+        description text NOT NULL DEFAULT '', source text NOT NULL, ebh_state text NOT NULL DEFAULT 'niet_geexporteerd',
+        ebh_ref text NOT NULL DEFAULT '', created_at text NOT NULL, updated_at text NOT NULL""",
+    "fin_bank_transactions": """
+        id {ID}, fingerprint text NOT NULL UNIQUE, is_test integer NOT NULL DEFAULT 0, booked_on text NOT NULL,
+        amount_cents bigint NOT NULL, counterparty text NOT NULL DEFAULT '', iban_masked text NOT NULL DEFAULT '',
+        description text NOT NULL DEFAULT '', category text NOT NULL DEFAULT 'onbekend', payout_ref text NOT NULL DEFAULT '',
+        entry_key text NOT NULL DEFAULT '', source text NOT NULL, created_at text NOT NULL""",
+    "fin_payouts": """
+        id {ID}, settlement_ref text NOT NULL UNIQUE, is_test integer NOT NULL DEFAULT 0, settled_on text NOT NULL,
+        amount_cents bigint NOT NULL, payments_cents bigint NOT NULL DEFAULT 0, refunds_cents bigint NOT NULL DEFAULT 0,
+        fees_cents bigint NOT NULL DEFAULT 0, status text NOT NULL, bank_fingerprint text NOT NULL DEFAULT '', created_at text NOT NULL""",
+    "fin_invoices": """
+        id {ID}, number text NOT NULL UNIQUE, kind text NOT NULL, is_test integer NOT NULL DEFAULT 0, source_key text NOT NULL UNIQUE,
+        order_ref text NOT NULL DEFAULT '', return_ref text NOT NULL DEFAULT '', credit_of text NOT NULL DEFAULT '',
+        issued_on text NOT NULL, customer_name text NOT NULL DEFAULT '', country text NOT NULL DEFAULT '',
+        lines text NOT NULL, net_cents bigint NOT NULL, vat_cents bigint NOT NULL, gross_cents bigint NOT NULL,
+        vat_scheme text NOT NULL DEFAULT '', payment_ref text NOT NULL DEFAULT '', created_at text NOT NULL""",
+    "fin_counters": """
+        key text PRIMARY KEY, value bigint NOT NULL""",
     "nv_webhook_events": """
         id {ID}, provider text NOT NULL, event_key text NOT NULL UNIQUE, received_at text NOT NULL,
         verified integer NOT NULL, detail text NOT NULL DEFAULT ''""",
@@ -106,6 +132,9 @@ INDEXES = (
     "CREATE INDEX IF NOT EXISTS nv_return_log_return ON nv_return_status_log (return_id)",
     "CREATE INDEX IF NOT EXISTS nv_refunds_order ON nv_refunds (order_id)",
     "CREATE INDEX IF NOT EXISTS nv_return_files_group ON nv_return_files (request_group)",
+    "CREATE INDEX IF NOT EXISTS fin_entries_day ON fin_entries (occurred_on)",
+    "CREATE INDEX IF NOT EXISTS fin_entries_order ON fin_entries (order_ref)",
+    "CREATE INDEX IF NOT EXISTS fin_bank_day ON fin_bank_transactions (booked_on)",
 )
 
 
@@ -198,6 +227,10 @@ DEFAULT_SETTINGS = {
     "refunds_auto_enabled": "0",       # automatische terugbetaling via de betaalprovider
     "refunds_provider_tested": "0",    # gezet na een geslaagde, bewuste verbindingstest
     "tracking_provider": "geen",       # geen | 17track | aftership
+    "fin_oss_registered": "0",         # NUVEMIXA is aangemeld voor de OSS-regeling (EU-verkopen op afstand)
+    "fin_ioss_registered": "0",        # aangemeld voor IOSS (import ≤ € 150 van buiten de EU)
+    "fin_ebh_export_enabled": "0",     # echte export naar e-Boekhouden.nl (anders alleen proefexport)
+    "fin_invoice_prefix": "NV",
     "deadline_warning_days": "3",
 }
 

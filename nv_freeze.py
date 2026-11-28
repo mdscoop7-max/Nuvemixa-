@@ -44,6 +44,10 @@ WRITE_ENDPOINTS = frozenset({
     "nv_orders.shipment_sync", "nv_orders.shipment_sync_all", "nv_orders.supplier_map_product", "nv_orders.supplier_save",
     "nv_orders.supplier_test", "nv_orders.template_save", "nv_orders.mollie_webhook", "nv_orders.tracking_webhook",
     "nv_orders_api.api",   # retourformulier van de webshop (ondertekende serverkoppeling)
+    # Beheer → Administratie (centrale financiële administratie)
+    "nv_finance.manual", "nv_finance.bank_import", "nv_finance.bank_category", "nv_finance.payout_simulate",
+    "nv_finance.mollie_sync", "nv_finance.invoice_create", "nv_finance.credit_create", "nv_finance.ebh_export",
+    "nv_finance.settings", "nv_finance.process", "nv_finance.bank_simulate",
 })
 # Externe (betaalde) AI-aanroepen: tijdens de migratie geblokkeerd.
 AI_ENDPOINTS = frozenset({

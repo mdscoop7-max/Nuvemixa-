@@ -1,25 +1,162 @@
 {% set e = admin_overview.echt %}
+{% set f = admin_overview.finance %}
+<link rel="stylesheet" href="{{ url_for('static', filename='nv-orders.css') }}?v={{ nv_static_version('nv-orders.css') }}">
 <style>
 .nv-adm{display:grid;gap:18px}
 .nv-adm .badge{display:inline-block;border-radius:6px;padding:3px 9px;font-size:.75rem;font-weight:900;letter-spacing:.04em}
 .nv-adm .badge.test{background:#fff3de;color:#8a5a00;border:1px solid #f0c987}.nv-adm .badge.echt{background:#e3f6f2;color:#0a6b5d;border:1px solid #9bd8cc}
 .nv-adm .banner{border-left:5px solid #d98a14;background:#fff8ea;padding:10px 14px;border-radius:8px}
-.nv-adm .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:12px}
-.nv-adm .kpi{background:#fff;border:1px dashed #d98a14;border-radius:12px;padding:12px 14px}
-.nv-adm .kpi span{display:block;font-size:.8rem;color:#5a6b82;font-weight:700}.nv-adm .kpi strong{font-size:1.4rem}
 .nv-adm .num{text-align:right;white-space:nowrap}
+.nv-adm .pos{color:#11673a}.nv-adm .neg{color:#a3150b}
+.nv-adm .pl td,.nv-adm .pl th{padding:9px 12px}.nv-adm .pl tr.sum td{font-weight:850;border-top:2px solid #cfe0f5}
+.nv-adm .bars{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;align-items:end;height:150px;margin:8px 0 4px}
+.nv-adm .bars div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%;font-size:11px;color:#4d6382}
+.nv-adm .bars i{display:block;width:70%;border-radius:6px 6px 0 0;background:#1b8de0;min-height:2px}.nv-adm .bars i.neg{background:#d93025}
 </style>
-<div class="nv-adm">
-<section class="panel"><h2>Echte gegevens <span class="badge echt">ECHT · alleen-lezen</span></h2>
+<div class="nv-adm nvo">
+{% for category, message in get_flashed_messages(with_categories=true) %}<p class="notice nvo-flash nvo-{{ category }}" role="{{ 'status' if category == 'success' else 'alert' }}">{{ message }}</p>{% endfor %}
+{% set mode = {'modus': 'test'} if f and f.is_test else {} %}
+{% macro csrf() %}<input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">{% if f.is_test %}<input type="hidden" name="modus" value="test">{% endif %}{% endmacro %}
+{% macro money(c) %}<span class="{{ 'neg' if c < 0 else ('pos' if c > 0 else '') }}">{{ f.euro(c) }}</span>{% endmacro %}
+
+{% if f %}
+<header class="nvo-head">
+  <nav class="nvo-tabs" aria-label="Administratie">{% for key, label in f.tabs.items() %}<a href="{{ url_for('control', section='administratie', tab=key, **mode) }}"{% if f.tab == key %} aria-current="page" class="active"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+  <nav class="nvo-tabs" aria-label="Gegevens">
+    <a href="{{ url_for('control', section='administratie', tab=f.tab) }}"{% if not f.is_test %} class="active" aria-current="true"{% endif %}>Echte administratie</a>
+    <a href="{{ url_for('control', section='administratie', tab=f.tab, modus='test') }}"{% if f.is_test %} class="active" aria-current="true"{% endif %}>Testomgeving ({{ f.test_count or 0 }})</a>
+  </nav>
+</header>
+{% if f.is_test %}<p class="banner"><span class="badge test">TESTDATA</span> Je bekijkt de testomgeving. Deze bedragen tellen nooit mee in de echte omzet, winst of btw-aangifte.</p>
+{% else %}<p class="banner" style="border-color:#0f9d8a;background:#effaf6"><span class="badge echt">ECHT</span> Alleen echte boekingen. Testbestellingen en simulaties zijn volledig uitgesloten.</p>{% endif %}
+{% if f.error %}<section class="panel"><p class="notice" role="alert">{{ f.error }}</p></section>{% else %}
+
+{% if f.tab == 'overzicht' %}
+<section class="panel">
+  <form class="nvo-toolbar" method="get" action="{{ url_for('control') }}"><input type="hidden" name="section" value="administratie"><input type="hidden" name="tab" value="overzicht">{% if f.is_test %}<input type="hidden" name="modus" value="test">{% endif %}
+    <label><span class="sr-only">Periode</span><select name="periode">{% for k, v in f.periods.items() %}<option value="{{ k }}"{% if f.periode == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+    <label><span class="sr-only">Datum</span><input type="date" name="datum" value="{{ f.datum }}"></label><button type="submit">Toon</button></form>
+  <h2>Financieel overzicht {{ f.start.strftime('%d-%m-%Y') }}{% if f.end != f.start %} t/m {{ f.end.strftime('%d-%m-%Y') }}{% endif %}</h2>
+  <div class="nvo-metrics">
+    <div class="nvo-metric"><span>Netto-omzet (excl. btw)</span><b>{{ money(f.pl.netto_omzet) }}</b></div>
+    <div class="nvo-metric"><span>Overige inkomsten</span><b>{{ money(f.pl.overige_inkomsten) }}</b></div>
+    <div class="nvo-metric"><span>Kosten (excl. btw)</span><b>{{ money(f.pl.kosten) }}</b></div>
+    <div class="nvo-metric {{ 'ok' if f.pl.resultaat >= 0 else 'bad' }}"><span>Resultaat</span><b>{{ money(f.pl.resultaat) }}</b></div>
+    <div class="nvo-metric warn"><span>Nog verwacht</span><b>{{ money(f.pl.verwacht) }}</b></div>
+  </div>
+  <h3>Per staat (incl. btw)</h3>
+  <div class="nvo-cards">{% for k, label in f.states.items() if k != 'geannuleerd' %}<div class="nvo-card"><b>{{ label }}</b><span class="nvo-big">{{ money(f.pl.per_staat[k]) }}</span></div>{% endfor %}</div>
+  <h3>Resultaat per {{ f.periods[f.periode]|lower }} (laatste 6)</h3>
+  {% set peak = (f.series|map(attribute='resultaat')|map('abs')|max) or 1 %}
+  <div class="bars" role="img" aria-label="Resultaat per periode">{% for p in f.series %}<div><small>{{ f.euro(p.resultaat) }}</small><i class="{{ 'neg' if p.resultaat < 0 }}" style="height:{{ (p.resultaat|abs) * 100 // peak }}%"></i>{{ p.start.strftime('%d-%m') }}</div>{% endfor %}</div>
+</section>
+<section class="panel"><h2>Winst- en verliesrekening</h2>
+  <div class="admin-table-wrap"><table class="admin-table pl"><thead><tr><th>Post</th><th class="num">Gerealiseerd (excl. btw)</th><th class="num">Verwacht</th><th class="num">Btw</th></tr></thead><tbody>
+  {% for k, l in f.pl.lines.items() %}<tr><td>{{ l.label }}</td><td class="num">{{ money(l.real) }}</td><td class="num">{{ money(l.expected) }}</td><td class="num">{{ f.euro(l.vat) }}</td></tr>{% endfor %}
+  <tr class="sum"><td>Netto-omzet</td><td class="num">{{ money(f.pl.netto_omzet) }}</td><td></td><td></td></tr>
+  <tr class="sum"><td>Resultaat</td><td class="num">{{ money(f.pl.resultaat) }}</td><td class="num">{{ money(f.pl.verwacht) }}</td><td></td></tr>
+  </tbody></table></div>
+  <p class="nvo-legend">Gerealiseerd = bevestigd, ontvangen, betaald of terugbetaald. Mollie-uitbetalingen en overboekingen tellen niet mee (geen omzet).</p>
+  <form method="post" action="{{ url_for('nv_finance.process') }}" class="nvo-inline">{{ csrf() }}<button type="submit" class="secondary">Alle modules opnieuw verwerken</button><small>Gebeurt ook automatisch; dubbele boekingen zijn uitgesloten.</small></form>
+</section>
+
+{% elif f.tab == 'transacties' %}
+<section class="panel"><h2>Boeking toevoegen</h2><p>Voor inkoop, leveranciersbetalingen, verzend- en retourkosten, advertenties, affiliate- en sponsorinkomsten. Bedrag inclusief btw.</p>
+<form method="post" action="{{ url_for('nv_finance.manual') }}" class="nv-admin-form nvo-grid">{{ csrf() }}<input type="hidden" name="nonce" value="{{ f.nonce }}">
+  <label>Soort<select name="kind">{% for k in f.manual_kinds %}<option value="{{ k }}">{{ f.kinds[k][0] }}</option>{% endfor %}</select></label>
+  <label>Datum<input type="date" name="occurred_on" value="{{ f.datum }}" required></label>
+  <label>Bedrag incl. btw (€)<input name="amount" inputmode="decimal" required placeholder="0,00"></label>
+  <label>Btw-tarief<select name="vat_rate_bps"><option value="2100">21%</option><option value="900">9%</option><option value="600">6% (BE)</option><option value="0">0% / vrijgesteld</option></select></label>
+  <label>Staat<select name="state">{% for k in ('betaald','ontvangen','openstaand','verwacht') %}<option value="{{ k }}">{{ f.states[k] }}</option>{% endfor %}</select></label>
+  <label>Tegenpartij<input name="counterparty" maxlength="120"></label>
+  <label>Factuurnummer (leverancier)<input name="invoice_ref" maxlength="60"></label>
+  <label>Bestelnummer (optioneel)<input name="order_ref" maxlength="60"></label>
+  <label>Omschrijving<input name="description" maxlength="300"></label>
+  <button type="submit">Boeking opslaan</button></form></section>
+<section class="panel"><h2>Alle transacties {{ f.start.strftime('%d-%m-%Y') }} t/m {{ f.end.strftime('%d-%m-%Y') }}</h2>
+  <form class="nvo-toolbar" method="get" action="{{ url_for('control') }}"><input type="hidden" name="section" value="administratie"><input type="hidden" name="tab" value="transacties">{% if f.is_test %}<input type="hidden" name="modus" value="test">{% endif %}
+    <label class="nvo-grow"><span class="sr-only">Zoeken</span><input type="search" name="q" value="{{ f.q }}" placeholder="Bestel-, retour-, factuur- of betaalreferentie…"></label>
+    <label><span class="sr-only">Staat</span><select name="staat"><option value="">Alle staten</option>{% for k, v in f.states.items() %}<option value="{{ k }}"{% if f.staat == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+    <label><span class="sr-only">Periode</span><select name="periode">{% for k, v in f.periods.items() %}<option value="{{ k }}"{% if f.periode == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
+    <label><span class="sr-only">Datum</span><input type="date" name="datum" value="{{ f.datum }}"></label><button type="submit">Filter</button></form>
+  <div class="admin-table-wrap"><table class="admin-table nvo-table"><thead><tr><th>Datum</th><th>Soort</th><th>Omschrijving</th><th>Referenties</th><th class="num">Bedrag</th><th class="num">Btw</th><th>Staat</th><th>Bron</th></tr></thead><tbody>
+  {% for x in f.entries %}<tr><td data-label="Datum">{{ x.occurred_on }}</td><td data-label="Soort">{{ f.kinds[x.kind][0] }}</td><td data-label="Omschrijving">{{ x.description }}{% if x.counterparty %}<br><small>{{ x.counterparty }}</small>{% endif %}</td>
+    <td data-label="Referenties"><small>{% for lbl, v in [('Bestelling', x.order_ref), ('Retour', x.return_ref), ('Factuur', x.invoice_ref), ('Betaling', x.payment_ref), ('Terugbet.', x.refund_ref)] if v %}{{ lbl }}: {{ v }}<br>{% endfor %}</small></td>
+    <td data-label="Bedrag" class="num">{{ money(x.amount_cents) }}</td><td data-label="Btw" class="num">{{ f.euro(x.vat_cents) }}{% if x.vat_rate_bps %} <small>({{ x.vat_rate_bps / 100 }}%)</small>{% endif %}</td>
+    <td data-label="Staat"><span class="state-pill nvo-pill {{ 'ok' if x.state in ('ontvangen','betaald','terugbetaald') else ('bad' if x.state == 'geannuleerd' else 'warn') }}">{{ f.states[x.state] }}</span></td><td data-label="Bron">{{ x.source }}</td></tr>
+  {% else %}<tr><td colspan="8">Geen boekingen in deze periode.</td></tr>{% endfor %}</tbody></table></div></section>
+
+{% elif f.tab == 'bank' %}
+<section class="panel"><h2>Zakelijke bankrekening</h2>
+  <p>Importeer een CSV-export van de zakelijke rekening (kolommen <code>datum;bedrag;omschrijving;tegenpartij;iban</code>). Dubbele regels worden herkend. Bijschrijvingen van Mollie worden gekoppeld aan de uitbetaling en tellen <b>niet</b> opnieuw als omzet. Een automatische bankkoppeling is voorbereid en wordt later geactiveerd.</p>
+  <div class="nvo-actions">
+    <form method="post" action="{{ url_for('nv_finance.bank_import') }}" enctype="multipart/form-data" class="nvo-inline">{{ csrf() }}<label>CSV-bestand<input type="file" name="bestand" accept=".csv,text/csv" required></label><button type="submit">Importeren</button></form>
+    {% if f.is_test %}<form method="post" action="{{ url_for('nv_finance.bank_simulate') }}">{{ csrf() }}<button type="submit" class="secondary">TEST: banktransacties simuleren</button></form>
+    <form method="post" action="{{ url_for('nv_finance.payout_simulate') }}">{{ csrf() }}<button type="submit" class="secondary">TEST: Mollie-uitbetaling simuleren</button></form>{% endif %}
+    {% if not f.is_test %}<form method="post" action="{{ url_for('nv_finance.mollie_sync') }}">{{ csrf() }}<button type="submit" class="secondary">Mollie-uitbetalingen ophalen (alleen-lezen)</button></form>{% endif %}
+  </div>
+  <div class="admin-table-wrap"><table class="admin-table nvo-table"><thead><tr><th>Datum</th><th>Tegenpartij</th><th>Omschrijving</th><th class="num">Bedrag</th><th>Categorie</th><th>Boeking</th></tr></thead><tbody>
+  {% for t in f.bank %}<tr><td data-label="Datum">{{ t.booked_on }}</td><td data-label="Tegenpartij">{{ t.counterparty }}<br><small>{{ t.iban_masked }}</small></td><td data-label="Omschrijving">{{ t.description }}</td><td data-label="Bedrag" class="num">{{ money(t.amount_cents) }}</td>
+    <td data-label="Categorie">{{ f.bank_categories[t.category] }}{% if t.payout_ref %}<br><small>{{ t.payout_ref }}</small>{% endif %}</td>
+    <td data-label="Boeking">{% if t.entry_key or t.payout_ref %}<span class="state-pill nvo-pill ok">Geboekt</span>{% else %}
+      <form method="post" action="{{ url_for('nv_finance.bank_category', tx_id=t.id) }}" class="nvo-inline">{{ csrf() }}<select name="category">{% for k, v in f.bank_categories.items() if k != 'onbekend' %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select><select name="vat_rate_bps"><option value="2100">21%</option><option value="900">9%</option><option value="0">0%</option></select><button type="submit">Boeken</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="6">Nog geen banktransacties.</td></tr>{% endfor %}</tbody></table></div></section>
+<section class="panel"><h2>Mollie-uitbetalingen</h2>
+  <div class="admin-table-wrap"><table class="admin-table nvo-table"><thead><tr><th>Referentie</th><th>Datum</th><th class="num">Betalingen</th><th class="num">Terugbetalingen</th><th class="num">Kosten</th><th class="num">Naar bank</th><th>Status</th></tr></thead><tbody>
+  {% for p in f.payouts %}<tr><td data-label="Referentie">{{ p.settlement_ref }}</td><td data-label="Datum">{{ p.settled_on }}</td><td data-label="Betalingen" class="num">{{ f.euro(p.payments_cents) }}</td><td data-label="Terugbetalingen" class="num">{{ f.euro(-p.refunds_cents) }}</td><td data-label="Kosten" class="num">{{ f.euro(-p.fees_cents) }}</td><td data-label="Naar bank" class="num"><b>{{ f.euro(p.amount_cents) }}</b></td><td data-label="Status"><span class="state-pill nvo-pill {{ 'ok' if p.bank_fingerprint else 'warn' }}">{{ 'Op bank ontvangen' if p.bank_fingerprint else 'Onderweg naar bank' }}</span></td></tr>
+  {% else %}<tr><td colspan="7">Nog geen uitbetalingen.</td></tr>{% endfor %}</tbody></table></div></section>
+
+{% elif f.tab == 'facturen' %}
+<section class="panel"><h2>Facturen en creditfacturen</h2><p>Doorlopende nummering per jaar ({{ f.settings.fin_invoice_prefix }}-JJJJ-00001; facturen uit de testomgeving hebben een eigen, aparte nummerreeks). Een creditfactuur verwijst altijd naar de oorspronkelijke factuur.</p>
+  {% if f.orders_without_invoice %}<h3>Bestellingen zonder factuur</h3><div class="nvo-actions">{% for o in f.orders_without_invoice %}<form method="post" action="{{ url_for('nv_finance.invoice_create', order_id=o.id) }}">{{ csrf() }}<button type="submit" class="secondary">Factuur {{ o.order_number }}</button></form>{% endfor %}</div>{% endif %}
+  {% if f.refunds_without_credit %}<h3>Terugbetalingen zonder creditfactuur</h3><div class="nvo-actions">{% for r in f.refunds_without_credit %}<form method="post" action="{{ url_for('nv_finance.credit_create', refund_id=r.id) }}">{{ csrf() }}<button type="submit" class="secondary">Creditfactuur {{ r.order_number }} ({{ f.euro(r.amount_cents) }})</button></form>{% endfor %}</div>{% endif %}
+  <div class="admin-table-wrap"><table class="admin-table nvo-table"><thead><tr><th>Nummer</th><th>Soort</th><th>Datum</th><th>Bestelling / retour</th><th>Klant</th><th class="num">Excl. btw</th><th class="num">Btw</th><th class="num">Totaal</th><th>Regeling</th></tr></thead><tbody>
+  {% for i in f.invoices %}<tr><td data-label="Nummer"><a href="{{ url_for('nv_finance.invoice_view', number=i.number) }}" target="_blank" rel="noopener">{{ i.number }}</a></td><td data-label="Soort">{{ i.kind }}{% if i.credit_of %}<br><small>op {{ i.credit_of }}</small>{% endif %}</td><td data-label="Datum">{{ i.issued_on }}</td><td data-label="Bestelling">{{ i.order_ref }}{% if i.return_ref %}<br><small>{{ i.return_ref }}</small>{% endif %}</td><td data-label="Klant">{{ i.customer_name }}</td><td data-label="Excl." class="num">{{ money(i.net_cents) }}</td><td data-label="Btw" class="num">{{ f.euro(i.vat_cents) }}</td><td data-label="Totaal" class="num"><b>{{ money(i.gross_cents) }}</b></td><td data-label="Regeling">{{ f.schemes.get(i.vat_scheme, i.vat_scheme) }}</td></tr>
+  {% else %}<tr><td colspan="9">Nog geen facturen.</td></tr>{% endfor %}</tbody></table></div></section>
+
+{% elif f.tab == 'btw' %}
+<section class="panel"><h2>Btw {{ f.start.strftime('%d-%m-%Y') }} t/m {{ f.end.strftime('%d-%m-%Y') }}</h2>
+  <form class="nvo-toolbar" method="get" action="{{ url_for('control') }}"><input type="hidden" name="section" value="administratie"><input type="hidden" name="tab" value="btw">{% if f.is_test %}<input type="hidden" name="modus" value="test">{% endif %}
+    <label><span class="sr-only">Periode</span><select name="periode">{% for k in ('maand','kwartaal','jaar') %}<option value="{{ k }}"{% if f.periode == k %} selected{% endif %}>{{ f.periods[k] }}</option>{% endfor %}</select></label>
+    <label><span class="sr-only">Datum</span><input type="date" name="datum" value="{{ f.datum }}"></label><button type="submit">Toon</button></form>
+  <div class="nvo-metrics">
+    <div class="nvo-metric"><span>NL: verschuldigde btw</span><b>{{ f.euro(f.vat.nl_due) }}</b></div>
+    <div class="nvo-metric"><span>Voorbelasting (kosten)</span><b>{{ f.euro(f.vat.input_vat) }}</b></div>
+    <div class="nvo-metric {{ 'warn' if f.vat.nl_balance > 0 }}"><span>Saldo NL-aangifte</span><b>{{ f.euro(f.vat.nl_balance) }}</b></div>
+    <div class="nvo-metric"><span>OSS (EU, per land af te dragen)</span><b>{{ f.euro(f.vat.oss_due) }}</b></div>
+    <div class="nvo-metric"><span>IOSS</span><b>{{ f.euro(f.vat.ioss_due) }}</b></div>
+  </div>
+  <div class="admin-table-wrap"><table class="admin-table nvo-table"><thead><tr><th>Regeling</th><th>Land</th><th>Tarief</th><th class="num">Grondslag</th><th class="num">Btw</th></tr></thead><tbody>
+  {% for g in f.vat.groups %}<tr><td data-label="Regeling">{{ f.schemes.get(g.scheme, g.scheme) }}</td><td data-label="Land">{{ g.country }}</td><td data-label="Tarief">{{ g.rate / 100 }}%</td><td data-label="Grondslag" class="num">{{ money(g.base) }}</td><td data-label="Btw" class="num">{{ money(g.vat) }}</td></tr>
+  {% else %}<tr><td colspan="5">Geen btw-plichtige omzet in deze periode.</td></tr>{% endfor %}</tbody></table></div></section>
+<section class="panel"><h2>OSS en IOSS</h2>
+  <p>EU-verkopen op afstand dit jaar: <b>{{ f.euro(f.eu_sales) }}</b> van de drempel {{ f.euro(f.oss_threshold) }}. Onder de drempel geldt Nederlandse btw (tenzij je OSS kiest); daarboven of met OSS-registratie de btw van het land van de klant, aangegeven via OSS (per kwartaal). IOSS geldt voor zendingen tot € 150 die van buiten de EU komen.</p>
+  <div class="nvo-actions">{% for key, label in [('fin_oss_registered', 'Aangemeld voor OSS'), ('fin_ioss_registered', 'Aangemeld voor IOSS')] %}
+    <form method="post" action="{{ url_for('nv_finance.settings') }}" class="nvo-inline">{{ csrf() }}<input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="value" value="{{ '0' if f.settings[key] == '1' else '1' }}"><b>{{ label }}:</b> <span class="state-pill nvo-pill {{ 'ok' if f.settings[key] == '1' else 'warn' }}">{{ 'ja' if f.settings[key] == '1' else 'nee' }}</span><button type="submit" class="secondary">{{ 'Uitzetten' if f.settings[key] == '1' else 'Aanzetten' }}</button></form>{% endfor %}</div>
+  <details><summary>Standaard btw-tarieven EU (gecontroleerd 28-11-2026; controleer vóór aangifte)</summary><p>{% for c, r in f.eu_vat.items() %}{{ c }} {{ r / 100 }}%{{ ' · ' if not loop.last }}{% endfor %}</p></details>
+  <p class="nvo-legend">Dit overzicht is een voorbereiding op de aangifte en vervangt geen controle door een boekhouder.</p></section>
+
+{% elif f.tab == 'koppelingen' %}
+<section class="panel"><h2>Externe koppelingen</h2><p>Alles is technisch voorbereid en staat uit tot je het instelt. Er zijn geen abonnementen afgesloten.</p>
+  <div class="admin-table-wrap"><table class="admin-table nvo-table"><thead><tr><th>Dienst</th><th>Status</th><th>Nodig om te activeren</th><th>Kosten</th></tr></thead><tbody>
+  {% for c in f.connections %}<tr><td data-label="Dienst"><b>{{ c.name }}</b></td><td data-label="Status"><span class="state-pill nvo-pill {{ 'ok' if c.ok else 'warn' }}">{{ 'Ingesteld' if c.ok else 'Nog activeren' }}</span></td><td data-label="Nodig">{{ c.needs }}</td><td data-label="Kosten"><small>{{ c.cost }}</small></td></tr>{% endfor %}</tbody></table></div></section>
+<section class="panel"><h2>e-Boekhouden.nl</h2>
+  <p>{{ f.ebh_pending }} echte boeking(en) klaar voor export. Testboekingen worden nooit geëxporteerd. Zonder token of zonder toestemming wordt alleen een proefexport gemaakt.</p>
+  <div class="nvo-actions"><form method="post" action="{{ url_for('nv_finance.ebh_export') }}">{{ csrf() }}<button type="submit">{{ 'Exporteren' if f.settings.fin_ebh_export_enabled == '1' else 'Proefexport maken' }}</button></form>
+  <form method="post" action="{{ url_for('nv_finance.settings') }}" class="nvo-inline">{{ csrf() }}<input type="hidden" name="key" value="fin_ebh_export_enabled"><input type="hidden" name="value" value="{{ '0' if f.settings.fin_ebh_export_enabled == '1' else '1' }}"><b>Echte export:</b> <span class="state-pill nvo-pill {{ 'ok' if f.settings.fin_ebh_export_enabled == '1' else 'warn' }}">{{ 'AAN' if f.settings.fin_ebh_export_enabled == '1' else 'UIT' }}</span>{% if f.settings.fin_ebh_export_enabled != '1' %}<label class="nvo-check"><input type="checkbox" name="consent" value="1" required> Ik geef toestemming</label>{% endif %}<button type="submit" class="secondary">{{ 'Uitzetten' if f.settings.fin_ebh_export_enabled == '1' else 'Aanzetten' }}</button></form></div></section>
+{% endif %}
+{% endif %}
+{% endif %}
+
+{% if not f or not f.is_test %}
+<section class="panel"><h2>Echte gegevens WooCommerce <span class="badge echt">ECHT · alleen-lezen</span></h2>
 {% if e %}
 <p>Laatste orders uit WooCommerce ({{ e.aantal }}). Alleen nummer, datum, status en bedrag; geen klantgegevens.</p>
 <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Order</th><th>Datum</th><th>Betaalstatus</th><th class="num">Bedrag</th></tr></thead><tbody>
 {% for r in e.rows %}<tr><td>#{{ r.id }}</td><td>{{ r.datum }}</td><td>{{ r.status }}</td><td class="num">{{ r.totaal }}</td></tr>{% else %}<tr><td colspan="4">Geen orders in de gekoppelde bron.</td></tr>{% endfor %}
 </tbody></table></div>
 {% else %}
-<p>Geen echte orderbron beschikbaar: {{ admin_overview.echt_fout or "WooCommerce niet gekoppeld." }} Omzet, kosten en winst van de echte winkel worden daarom nog niet getoond. Inkoopprijzen komen pas uit een leverancierskoppeling of handmatige invoer.</p>
+<p>Geen echte orderbron beschikbaar: {{ admin_overview.echt_fout or "WooCommerce niet gekoppeld." }} De echte webshop draait nog in simulatiemodus; echte omzet verschijnt hier zodra de checkout aan het orderregister is gekoppeld.</p>
 {% endif %}</section>
-
-<section class="panel"><h2>Overzicht voor de boekhouding</h2>
-<p>Nog niet beschikbaar: koppeling met het boekhoudpakket en exporteren naar je boekhouder. Het pakket wordt later gekozen; er wordt nu niets gekoppeld of afgesloten.</p></section>
+{% endif %}
 </div>
