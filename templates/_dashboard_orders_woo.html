@@ -1,0 +1,8 @@
+<section class="panel"><h2>WooCommerce — alleen-lezen controle</h2>
+<p>Bestaande WooCommerce-koppeling: alleen-lezen overzicht van de recentste orders als deze bron veilig is ingesteld. WooCommerce is niet automatisch de orderbron van NUVEMIXA; gebruik ‘WooCommerce-orders importeren’ alleen als dat zo is. Geen fictieve omzet, klantadressen of betaalbevestigingen.</p>
+{% if order_error %}<div class="notice" role="status">{{ order_error }}</div>{% else %}
+<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Ordernummer</th><th>Datum</th><th>Status volgens WooCommerce</th><th>Bedrag volgens WooCommerce</th></tr></thead><tbody>
+{% for row in order_rows %}<tr><td><strong>#{{ row.id }}</strong></td><td>{{ row.date }}</td><td>{{ row.status }}</td><td>{{ row.currency }} {{ row.total }}</td></tr>{% else %}<tr><td colspan="4">De gekoppelde bron bevat geen bestellingen in de recentste resultaten.</td></tr>{% endfor %}
+</tbody></table></div>{% endif %}
+{% if is_admin %}<a href="{{ url_for('admin_integrations') }}" class="integration-status">Controleer integratie-instellingen</a><p><a href="{{ url_for('admin_mollie_check') }}" class="integration-status" target="_blank" rel="noopener">Controleer Mollie-verbinding (alleen lezen) →</a></p>{% endif %}
+</section>

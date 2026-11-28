@@ -1,9 +1,11 @@
-{% set nv_icons = {'dashboard': 'home', 'producten': 'box', 'extra-producten': 'upload', 'publicatie': 'upload', 'categorieen': 'grid', 'afbeeldingen': 'image', 'bestellingen': 'cart', 'klanten': 'users', 'klantenservice': 'mail', 'kortingen': 'tag', 'onderzoek': 'search', 'internationaal': 'globe', 'partners': 'users', 'concepten': 'box', 'viral': 'trend', 'trends': 'trend', 'calculator': 'calc', 'statistieken': 'chart', 'seo': 'search', 'rankfix': 'pulse', 'google-shopping': 'cart', 'google-ads': 'megaphone', 'marketing': 'megaphone', 'leveranciers': 'truck', 'woocommerce': 'link', 'administratie': 'euro', 'accountbeheer': 'shield', 'monitoring': 'pulse', 'instellingen': 'sliders'} %}
+{% set nv_icons = {'dashboard': 'home', 'producten': 'box', 'extra-producten': 'upload', 'publicatie': 'upload', 'categorieen': 'grid', 'afbeeldingen': 'image', 'bestellingen': 'cart', 'klanten': 'users', 'klantenservice': 'mail', 'kortingen': 'tag', 'onderzoek': 'search', 'internationaal': 'globe', 'partners': 'users', 'concepten': 'box', 'viral': 'trend', 'trends': 'trend', 'calculator': 'calc', 'statistieken': 'chart', 'seo': 'search', 'rankfix': 'pulse', 'google-shopping': 'cart', 'google-ads': 'megaphone', 'marketing': 'megaphone', 'leveranciers': 'truck', 'woocommerce': 'link', 'administratie': 'euro', 'verzendingen': 'truck', 'track-trace': 'pulse', 'retourbeheer': 'upload', 'terugbetalingen': 'euro', 'leverancierskoppelingen': 'link', 'verzendinstellingen': 'truck', 'retourinstellingen': 'sliders', 'e-mailtemplates': 'mail', 'accountbeheer': 'shield', 'monitoring': 'pulse', 'instellingen': 'sliders'} %}
 {% set groups = [
-  ('Winkel', [('producten','Producten'),('extra-producten','Extra producten'),('publicatie','Productpublicatie'),('categorieen','Categorieën'),('afbeeldingen','Afbeeldingen'),('bestellingen','Bestellingen'),('klanten','Klanten'),('klantenservice','Klantenservice'),('kortingen','Kortingen')]),
+  ('Winkel', [('producten','Producten'),('extra-producten','Extra producten'),('publicatie','Productpublicatie'),('categorieen','Categorieën'),('afbeeldingen','Afbeeldingen'),('klanten','Klanten'),('klantenservice','Klantenservice'),('e-mailtemplates','E-mailtemplates'),('kortingen','Kortingen')]),
+  ('Bestellingen', [('bestellingen','Alle bestellingen'),('verzendingen','Verzendingen'),('track-trace','Track & Trace'),('retourbeheer','Retourbeheer'),('terugbetalingen','Terugbetalingen')]),
   ('Onderzoek', [('onderzoek','Productonderzoek'),('internationaal','Internationaal marktonderzoek'),('partners','Partners zoeken'),('trends','Onderzoeksplatforms & trends'),('concepten','Kandidaten & concepten'),('viral','Viral Product Finder')]),
   ('Vindbaarheid', [('seo','SEO & GEO'),('rankfix','RankFix AI'),('google-shopping','Google Shopping'),('google-ads','Google Ads'),('marketing','Marketing')]),
-  ('Beheer', [('leveranciers','Leveranciers'),('woocommerce','WooCommerce'),('administratie','Administratie'),('accountbeheer','Accountbeheer'),('monitoring','Monitoring'),('calculator','Prijs- en margecalculator'),('statistieken','Rapportages'),('instellingen','Instellingen')])
+  ('Leveranciers', [('leveranciers','Alle leveranciers'),('leverancierskoppelingen','Leverancierskoppelingen'),('verzendinstellingen','Verzendinstellingen'),('retourinstellingen','Retourinstellingen')]),
+  ('Beheer', [('woocommerce','WooCommerce'),('administratie','Administratie'),('accountbeheer','Accountbeheer'),('monitoring','Monitoring'),('calculator','Prijs- en margecalculator'),('statistieken','Rapportages'),('instellingen','Instellingen')])
 ] %}
 <svg class="nv-sprite" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
 <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3.3 7.6L12 12.6l8.7-5M12 22V12.6"/></symbol>
@@ -42,7 +44,7 @@
   {% endfor %}
   {% if visible.items %}
   <details class="nv-nav-group nv-g-{{ loop.index }}"{% if section in visible.items|map(attribute=0)|list %} open{% endif %}>
-    <summary><span class="nv-gi"><svg class="ic"><use href="#i-{{ {'Winkel':'cart','Onderzoek':'search','Vindbaarheid':'trend','Beheer':'sliders'}[group] }}"/></svg></span><span class="nv-gt">{{ group }}</span><span class="nv-gc" aria-hidden="true"></span></summary>
+    <summary><span class="nv-gi"><svg class="ic"><use href="#i-{{ {'Winkel':'tag','Bestellingen':'cart','Onderzoek':'search','Vindbaarheid':'trend','Leveranciers':'truck','Beheer':'sliders'}[group] }}"/></svg></span><span class="nv-gt">{{ group }}</span><span class="nv-gc" aria-hidden="true"></span></summary>
     {% for key, label in visible.items %}
     <a href="/dashboard?section={{ key }}"{% if section == key %} class="active" aria-current="page"{% endif %}><svg class="ic"><use href="#i-{{ nv_icons.get(key,'grid') }}"/></svg>{{ label }}</a>
     {% endfor %}
@@ -90,7 +92,7 @@ if(f)f.addEventListener('input',function(){var q=f.value.trim().toLowerCase();
 .nv-nav-group>a{color:#dce8fb;border-radius:9px;padding:8px 10px;font-weight:700}
 .nv-nav-group>a svg.ic{color:var(--accent);filter:brightness(1.5)}
 .side-links .nv-nav-group>a:hover{background:#ffffff1a;color:#fff}
-.nv-nav-group.nv-g-1{--accent:#1b8de0}.nv-nav-group.nv-g-2{--accent:#7a5ff0}.nv-nav-group.nv-g-3{--accent:#14b8a0}.nv-nav-group.nv-g-4{--accent:#e8a020}
+.nv-nav-group.nv-g-1{--accent:#1b8de0}.nv-nav-group.nv-g-2{--accent:#0f6fd8}.nv-nav-group.nv-g-3{--accent:#7a5ff0}.nv-nav-group.nv-g-4{--accent:#14b8a0}.nv-nav-group.nv-g-5{--accent:#d9752b}.nv-nav-group.nv-g-6{--accent:#e8a020}
 .side-links .nv-nav-group>a.active{background:var(--accent);color:#fff;box-shadow:0 4px 12px #0006}
 .side-links .nv-nav-group>a.active svg.ic{color:#fff;filter:none}
 @media(max-width:760px){.nv-nav-group{border:1px solid #ffffff1a!important;margin:6px}}

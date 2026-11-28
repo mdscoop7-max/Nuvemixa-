@@ -1,0 +1,255 @@
+{# Bestellingen → Alle bestellingen / Verzendingen / Track & Trace / Retourbeheer / Terugbetalingen #}
+{% set ov = orders_view %}
+<link rel="stylesheet" href="{{ url_for('static', filename='nv-orders.css') }}?v={{ nv_static_version('nv-orders.css') }}">
+<div class="nvo">
+{% for category, message in get_flashed_messages(with_categories=true) %}<p class="notice nvo-flash nvo-{{ category }}" role="{{ 'status' if category == 'success' else 'alert' }}">{{ message }}</p>{% endfor %}
+{% if ov.error %}<section class="panel"><h2>Orderregister niet beschikbaar</h2><p class="notice" role="alert">{{ ov.error }}</p></section>
+{% else %}
+{% macro pill(text, kind='') %}<span class="state-pill nvo-pill {{ kind }}">{{ text }}</span>{% endmacro %}
+{% macro origin(o) %}<span class="nvo-origin {{ 'auto' if o in ov.automatic_origins else ('test' if o == 'test' else 'manual') }}" title="{{ ov.origins.get(o, o) }}">{{ '⚙ automatisch' if o in ov.automatic_origins else ('🧪 test' if o == 'test' else '✍ handmatig' if o == 'handmatig' else '👤 klant') }}</span>{% endmacro %}
+{% macro search(placeholder, filters=()) %}
+<form class="nvo-toolbar" method="get" action="{{ url_for('control') }}" role="search">
+  <input type="hidden" name="section" value="{{ ov.section }}">
+  <label class="nvo-grow"><span class="sr-only">Zoeken</span><input type="search" name="q" value="{{ ov.q }}" maxlength="80" placeholder="{{ placeholder }}"></label>
+  {% if filters %}<label><span class="sr-only">Filter</span><select name="status"><option value="">Alle</option>{% for value, label in filters %}<option value="{{ value }}"{% if ov.status_filter == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>{% endif %}
+  <label><span class="sr-only">Sorteren</span><select name="sort"><option value="">Nieuwste eerst</option><option value="created_at"{% if ov.sort=='created_at' %} selected{% endif %}>Oudste eerst</option>{% if ov.section in ('retourbeheer',) %}<option value="deadline_sort"{% if ov.sort=='deadline_sort' %} selected{% endif %}>Deadline (laatste eerst)</option><option value="-deadline_sort"{% if ov.sort=='-deadline_sort' %} selected{% endif %}>Deadline (eerste eerst)</option>{% endif %}{% if ov.section in ('verzendingen','track-trace') %}<option value="-expected_at"{% if ov.sort=='-expected_at' %} selected{% endif %}>Verwachte levering</option>{% endif %}</select></label>
+  <button type="submit">Toepassen</button>
+</form>{% endmacro %}
+{% macro csrf() %}<input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+
+<header class="nvo-head">
+  <nav class="nvo-tabs" aria-label="Bestellingen">{% for key, label in [('bestellingen','Alle bestellingen'),('verzendingen','Verzendingen'),('track-trace','Track & Trace'),('retourbeheer','Retourbeheer'),('terugbetalingen','Terugbetalingen')] %}<a href="{{ url_for('control', section=key) }}"{% if ov.section == key %} aria-current="page" class="active"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+</header>
+<div class="nvo-modes">
+  {{ pill('Opslag: ' ~ ('Neon PostgreSQL (permanent)' if ov.backend == 'postgres' else 'lokale testdatabase'), 'ok' if ov.backend == 'postgres' else 'warn') }}
+  {{ pill('Klantmails: ' ~ ('AAN' if ov.settings.customer_emails_live == '1' else 'UIT (testfase)'), 'ok' if ov.settings.customer_emails_live == '1' else 'warn') }}
+  {{ pill('Leveranciersaanmelding: ' ~ ('AAN' if ov.settings.supplier_forward_live == '1' else 'UIT (testfase)'), 'ok' if ov.settings.supplier_forward_live == '1' else 'warn') }}
+  {{ pill('Automatische terugbetaling: ' ~ ('AAN' if ov.settings.refunds_auto_enabled == '1' else 'UIT'), 'ok' if ov.settings.refunds_auto_enabled == '1' else 'warn') }}
+</div>
+
+{# ======================================================== ALLE BESTELLINGEN ======================================= #}
+{% if ov.section == 'bestellingen' %}
+<section class="panel">
+  <h2>Orderbronnen</h2>
+  <p>Het orderregister is de centrale bron voor verzendingen, retouren en terugbetalingen. Er wordt niet aangenomen dat WooCommerce de orderbron is.</p>
+  <div class="nvo-cards">{% for s in ov.sources %}<div class="nvo-card"><b>{{ s.name }}</b>{{ pill(s.state, 'warn' if 'Niet' in s.state or 'Simulatie' in s.state else 'ok') }}<small>{{ s.detail }}</small></div>{% endfor %}</div>
+  {% if ov.can_manage %}<div class="nvo-actions">
+    <form method="post" action="{{ url_for('nv_orders.order_test_create') }}">{{ csrf() }}<input type="hidden" name="multi" value="1"><button type="submit">Testbestelling (2 leveranciers)</button></form>
+    <form method="post" action="{{ url_for('nv_orders.order_test_create') }}">{{ csrf() }}<input type="hidden" name="multi" value="0"><button type="submit" class="secondary">Testbestelling (1 leverancier)</button></form>
+    {% if ov.is_owner %}<form method="post" action="{{ url_for('nv_orders.order_woo_import') }}">{{ csrf() }}<button type="submit" class="secondary">WooCommerce-orders importeren (alleen-lezen)</button></form>{% endif %}
+  </div>{% endif %}
+</section>
+{% if ov.detail %}{% set d = ov.detail %}
+<section class="panel nvo-detail" id="detail">
+  <h2>Bestelling {{ d.order.order_number }} {% if d.order.is_test %}{{ pill('TEST', 'test') }}{% endif %}</h2>
+  <dl class="nvo-dl"><div><dt>Klant</dt><dd>{{ d.order.customer_name }}<br><small>{{ d.order.customer_email if ov.can_manage else ov.mask(d.order.customer_email) }}</small></dd></div>
+  <div><dt>Bron</dt><dd>{{ d.order.source }}</dd></div><div><dt>Besteld</dt><dd>{{ d.order.ordered_at[:10] }}</dd></div>
+  <div><dt>Afgeleverd</dt><dd>{{ d.order.delivered_at[:10] if d.order.delivered_at else 'Nog niet bekend' }}</dd></div>
+  <div><dt>Totaal betaald</dt><dd>{{ ov.euro(d.order.total_cents) }} <small>(waarvan verzending {{ ov.euro(d.order.shipping_cents) }})</small></dd></div>
+  <div><dt>Betaalmethode</dt><dd>{{ d.order.payment_method or 'Onbekend' }} <small>{{ d.order.payment_provider }} {{ d.order.payment_reference }}</small></dd></div>
+  <div><dt>Terugbetaald</dt><dd>{{ ov.euro(d.refunded) }}</dd></div></dl>
+  <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Product</th><th>SKU</th><th>Aantal</th><th>Prijs</th><th>Leverancier</th></tr></thead><tbody>
+  {% for l in d.lines %}<tr><td>{{ l.name }}</td><td>{{ l.sku or '—' }}</td><td>{{ l.qty }}</td><td>{{ ov.euro(l.unit_price_cents) }}</td><td>{{ ov.suppliers.get(l.supplier_slug, l.supplier_slug) or 'Niet gekoppeld' }}</td></tr>{% endfor %}</tbody></table></div>
+  <h3>Pakketten ({{ d.shipments|length }})</h3>
+  <ul class="nvo-list">{% for s in d.shipments %}<li>{{ pill(s.kind) }} <b>{{ ov.carriers[s.carrier][0] }}</b> <a href="{{ s.tracking_url }}" rel="noopener noreferrer" target="_blank">{{ s.tracking_number }}</a> · {{ s.last_status }} · <a href="{{ url_for('control', section='track-trace', id=s.id) }}">details</a></li>{% else %}<li>Nog geen zendingen.</li>{% endfor %}</ul>
+  <h3>Retouren ({{ d.returns|length }})</h3>
+  <ul class="nvo-list">{% for r in d.returns %}<li><a href="{{ url_for('control', section='retourbeheer', id=r.id) }}">{{ r.return_number }}</a> · {{ r.status }} · {{ ov.suppliers.get(r.supplier_slug, r.supplier_slug) or 'Geen leverancier' }}</li>{% else %}<li>Geen retouren.</li>{% endfor %}</ul>
+  {% if ov.can_manage %}<div class="nvo-forms">
+    <form method="post" action="{{ url_for('nv_orders.shipment_add') }}" class="nv-admin-form">{{ csrf() }}<input type="hidden" name="order_id" value="{{ d.order.id }}"><input type="hidden" name="next" value="bestellingen">
+      <h3>Pakket toevoegen</h3>
+      <label>Vervoerder<select name="carrier"><option value="">Automatisch herkennen</option>{% for k, c in ov.carriers.items() %}<option value="{{ k }}">{{ c[0] }}</option>{% endfor %}</select></label>
+      <label>Trackingnummer<input name="tracking_number" required maxlength="60" autocomplete="off"></label>
+      <label>Leverancier<select name="supplier_slug"><option value="">—</option>{% for slug, name in ov.suppliers.items() %}<option value="{{ slug }}">{{ name }}</option>{% endfor %}</select></label>
+      <label>Verwachte leverdatum<input type="date" name="expected_at"></label>
+      <button type="submit">Pakket toevoegen</button></form>
+    <form method="post" action="{{ url_for('nv_orders.order_delivered', order_id=d.order.id) }}" class="nv-admin-form">{{ csrf() }}
+      <h3>Leverdatum registreren</h3><p>De bedenktijd van 14 dagen start op de dag van ontvangst.</p>
+      <label>Afgeleverd op<input type="date" name="delivered_at" required></label><button type="submit">Opslaan</button></form>
+    <form method="post" action="{{ url_for('nv_orders.return_manual_create') }}" class="nv-admin-form">{{ csrf() }}<input type="hidden" name="order_id" value="{{ d.order.id }}">
+      <h3>Retour aanmaken (namens klant)</h3>
+      {% for l in d.lines %}<label>{{ l.name }} (max {{ l.qty }})<input type="number" name="qty_{{ l.id }}" min="0" max="{{ l.qty }}" value="0"></label>{% endfor %}
+      <label>Soort<select name="kind">{% for k, v in ov.kinds.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+      <label>Reden (optioneel)<input name="reason" maxlength="120"></label>
+      <label class="nvo-check"><input type="checkbox" name="collected" value="1"> NUVEMIXA haalt het product zelf op</label>
+      <button type="submit">Retour aanmaken</button></form>
+  </div>{% endif %}
+</section>{% endif %}
+<section class="panel">
+  {{ search('Zoek op bestelnummer, klant, status of bron…') }}
+  <div class="admin-table-wrap"><table class="admin-table nvo-table"><thead><tr><th>Bestelling</th><th>Datum</th><th>Klant</th><th>Leverancier(s)</th><th>Totaal</th><th>Status</th><th>Pakketten</th><th>Retouren</th></tr></thead><tbody>
+  {% for o in ov.orders %}<tr><td data-label="Bestelling"><a href="{{ url_for('control', section='bestellingen', id=o.id) }}#detail"><strong>{{ o.order_number }}</strong></a> {% if o.is_test %}{{ pill('TEST','test') }}{% endif %}<br><small>{{ o.source }}</small></td><td data-label="Datum">{{ o.ordered_at[:10] }}</td><td data-label="Klant">{{ o.customer_name }}<br><small>{{ ov.mask(o.customer_email) }}</small></td><td data-label="Leverancier(s)">{{ o.suppliers|join(', ') }}</td><td data-label="Totaal">{{ ov.euro(o.total_cents) }}</td><td data-label="Status">{{ pill(o.status) }}</td><td data-label="Pakketten">{{ o.shipments }}</td><td data-label="Retouren">{{ o.returns }}</td></tr>
+  {% else %}<tr><td colspan="8">Nog geen bestellingen in het register. De webshop draait in simulatiemodus; maak een testbestelling om de werking te controleren.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+{% include "_dashboard_orders_woo.html" ignore missing %}
+
+{# ======================================================== VERZENDINGEN / TRACK & TRACE ============================= #}
+{% elif ov.section in ('verzendingen', 'track-trace') %}
+{% if ov.section == 'track-trace' %}
+<section class="panel">
+  <h2>Trackingkoppelingen</h2>
+  <p>Trackinglinks naar de vervoerder werken altijd (gratis, geen abonnement). Automatisch status ophalen vraagt een eigen API-sleutel; er is <b>geen</b> betaald abonnement afgesloten.</p>
+  <div class="nvo-cards">
+    {% for k, p in ov.providers.items() %}<div class="nvo-card"><b>{{ p.name }}</b>{% if p.env %}{{ pill('Sleutel ingesteld' if p.configured else 'Nog activeren: ' ~ p.env, 'ok' if p.configured else 'warn') }}{% else %}{{ pill('Niet van toepassing', 'warn') }}{% endif %}<small>{{ p.info }}</small></div>{% endfor %}
+    <div class="nvo-card"><b>Vervoerders met directe trackinglink</b><small>PostNL, DHL, DPD, UPS, GLS, FedEx, bpost, internationaal via 17TRACK-zoekpagina, en tracking via de leverancier.</small></div>
+  </div>
+  {% if ov.is_owner %}<form method="post" action="{{ url_for('nv_orders.order_settings') }}" class="nvo-inline">{{ csrf() }}<input type="hidden" name="key" value="tracking_provider"><input type="hidden" name="next" value="track-trace">
+    <label>Actieve trackingprovider <select name="value">{% for v, l in [('geen','Geen (handmatig + trackinglinks)'),('17track','17TRACK'),('aftership','AfterShip')] %}<option value="{{ v }}"{% if ov.settings.tracking_provider == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label><button type="submit">Opslaan</button></form>{% endif %}
+  {% if ov.can_manage %}<form method="post" action="{{ url_for('nv_orders.shipment_sync_all') }}" class="nvo-inline">{{ csrf() }}<button type="submit" class="secondary">Alle open zendingen synchroniseren</button></form>{% endif %}
+</section>{% endif %}
+{% if ov.shipment_detail %}{% set sd = ov.shipment_detail %}
+<section class="panel nvo-detail" id="detail"><h2>Zending {{ sd.shipment.tracking_number }}</h2>
+  <p><a href="{{ sd.shipment.tracking_url }}" target="_blank" rel="noopener noreferrer">Open bij {{ ov.carriers[sd.shipment.carrier][0] }} ↗</a> · Laatste synchronisatie: {{ sd.shipment.last_sync_at or 'nooit' }} {% if sd.shipment.last_sync_result %}<small>({{ sd.shipment.last_sync_result }})</small>{% endif %}</p>
+  <ol class="nvo-timeline">{% for e in sd.events %}<li><b>{{ e.status }}</b> <small>{{ e.at[:16]|replace('T',' ') }} · {{ origin(e.source) }}</small><br>{{ e.description }} {{ e.location }}</li>{% else %}<li>Nog geen statusupdates.</li>{% endfor %}</ol>
+  {% if ov.can_manage %}<div class="nvo-forms">
+  <form method="post" action="{{ url_for('nv_orders.shipment_status', shipment_id=sd.shipment.id) }}" class="nv-admin-form">{{ csrf() }}<h3>Status handmatig bijwerken</h3>
+    <label>Status<select name="status">{% for s in ov.shipment_statuses %}<option{% if s == sd.shipment.last_status %} selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
+    <label>Toelichting<input name="description" maxlength="300"></label><label>Verwachte leverdatum<input type="date" name="expected_at"></label><button type="submit">Opslaan (handmatig)</button></form>
+  <form method="post" action="{{ url_for('nv_orders.shipment_sync', shipment_id=sd.shipment.id) }}" class="nv-admin-form">{{ csrf() }}<h3>Automatisch ophalen</h3><p>Via de ingestelde trackingprovider.</p><button type="submit">Nu synchroniseren</button></form>
+  </div>{% endif %}
+</section>{% endif %}
+{% if ov.can_manage %}<section class="panel"><details{% if not ov.shipments %} open{% endif %}><summary><b>Zending handmatig toevoegen</b></summary>
+<form method="post" action="{{ url_for('nv_orders.shipment_add') }}" class="nv-admin-form nvo-grid">{{ csrf() }}<input type="hidden" name="next" value="{{ ov.section }}">
+  <label>Bestelling<select name="order_id" required>{% for o in ov.order_choices %}<option value="{{ o.id }}">{{ o.order_number }} – {{ o.customer_name }}</option>{% endfor %}</select></label>
+  {% if ov.section == 'track-trace' %}<label>Of retour<select name="return_id"><option value="">— (bestelling)</option>{% for r in ov.return_choices %}<option value="{{ r.id }}">{{ r.return_number }}</option>{% endfor %}</select></label>{% endif %}
+  <label>Vervoerder<select name="carrier"><option value="">Automatisch herkennen</option>{% for k, c in ov.carriers.items() %}<option value="{{ k }}">{{ c[0] }}</option>{% endfor %}</select></label>
+  <label>Trackingnummer<input name="tracking_number" required maxlength="60" autocomplete="off"></label>
+  <label>Trackinglink (optioneel)<input type="url" name="tracking_url" placeholder="https://"></label>
+  <label>Leverancier<select name="supplier_slug"><option value="">—</option>{% for slug, name in ov.suppliers.items() %}<option value="{{ slug }}">{{ name }}</option>{% endfor %}</select></label>
+  <label>Verzenddatum<input type="date" name="shipped_at"></label><label>Verwachte leverdatum<input type="date" name="expected_at"></label>
+  <button type="submit">Zending opslaan</button></form></details></section>{% endif %}
+<section class="panel">
+  {{ search('Zoek op bestelnummer, trackingnummer, klant of vervoerder…', [('problemen','Alleen vertragingen/problemen')] + ([('bestelling','Bestellingen'),('retour','Retourzendingen')] if ov.section == 'track-trace' else [])) }}
+  <div class="admin-table-wrap"><table class="admin-table nvo-table"><thead><tr><th>Bestelling</th><th>Klant</th><th>Leverancier</th><th>Vervoerder</th><th>Tracking</th><th>Verzonden</th><th>Verwacht</th><th>Laatste status</th><th>Laatste sync</th><th>Signalen</th></tr></thead><tbody>
+  {% for s in ov.shipments %}<tr><td data-label="Bestelling">{{ s.order_number }} {% if s.is_test %}{{ pill('TEST','test') }}{% endif %}{% if s.kind == 'retour' %}{{ pill('retour') }}{% endif %}</td><td data-label="Klant">{{ s.customer }}</td><td data-label="Leverancier">{{ s.supplier or '—' }}</td><td data-label="Vervoerder">{{ s.carrier_name }}</td>
+  <td data-label="Tracking"><a href="{{ url_for('control', section='track-trace', id=s.id) }}#detail">{{ s.tracking_number }}</a>{% if s.tracking_url %} · <a href="{{ s.tracking_url }}" target="_blank" rel="noopener noreferrer" aria-label="Open bij vervoerder">↗</a>{% endif %}</td>
+  <td data-label="Verzonden">{{ s.shipped_at or '—' }}</td><td data-label="Verwacht">{{ s.expected_at or 'Niet bekend' }}</td><td data-label="Status">{{ pill(s.last_status, 'ok' if s.last_status == 'Afgeleverd' else '') }}</td><td data-label="Sync">{{ (s.last_sync_at or 'nooit')[:16]|replace('T',' ') }}</td><td data-label="Signalen">{% if s.issue %}{{ pill(s.issue, 'bad') }}{% else %}—{% endif %}</td></tr>
+  {% else %}<tr><td colspan="10">Nog geen zendingen.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+
+{# ======================================================== RETOURBEHEER ============================================ #}
+{% elif ov.section == 'retourbeheer' %}{% set st = ov.stats %}
+<section class="nvo-metrics" aria-label="Retourstatistieken">
+  {% for label, value, filt, kind in [('Nieuwe aanvragen', st.nieuw, 'Nieuw', ''), ('Openstaand', st.open, 'open', ''), ('Onderweg', st.onderweg, 'Onderweg naar leverancier', ''), ('Ontvangen', st.ontvangen, 'Retour ontvangen', ''), ('Openstaande terugbetalingen', st.refund_open, 'Terugbetaling vereist', 'warn'), ('Deadline nadert', st.deadline_nadert, 'oranje', 'warn'), ('Deadline overschreden / actie', st.deadline_over, 'rood', 'bad'), ('Afgerond', st.afgerond, 'Afgerond', 'ok')] %}
+  <a class="nvo-metric {{ kind }}" href="{{ url_for('control', section='retourbeheer', status=filt) }}"><span>{{ label }}</span><b>{{ value }}</b></a>{% endfor %}
+  <div class="nvo-metric ok"><span>Totaal terugbetaald</span><b>{{ ov.euro(st.terugbetaald) }}</b>{% if st.terugbetaald_test %}<small>+ {{ ov.euro(st.terugbetaald_test) }} gesimuleerd (test)</small>{% endif %}</div>
+</section>
+<section class="nvo-two">
+  <div class="panel"><h2>Retourpercentage per leverancier</h2><table class="admin-table nvo-mini"><thead><tr><th>Leverancier</th><th>Retour / verkocht</th><th>%</th></tr></thead><tbody>{% for name, back, sold, pct in st.per_leverancier %}<tr><td>{{ ov.suppliers.get(name, name) }}</td><td>{{ back }} / {{ sold }}</td><td><span class="nvo-bar" style="--p:{{ [pct,100]|min }}%"></span>{{ pct }}%</td></tr>{% else %}<tr><td colspan="3">Nog geen gegevens.</td></tr>{% endfor %}</tbody></table></div>
+  <div class="panel"><h2>Retourpercentage per product</h2><table class="admin-table nvo-mini"><thead><tr><th>Product</th><th>Retour / verkocht</th><th>%</th></tr></thead><tbody>{% for name, back, sold, pct in st.per_product %}<tr><td>{{ name }}</td><td>{{ back }} / {{ sold }}</td><td><span class="nvo-bar" style="--p:{{ [pct,100]|min }}%"></span>{{ pct }}%</td></tr>{% else %}<tr><td colspan="3">Nog geen gegevens.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+{% if ov.return_detail %}{% set rd = ov.return_detail %}{% set r = rd.ret %}
+<section class="panel nvo-detail" id="detail">
+  <h2>Retour {{ r.return_number }} {% if r.is_test %}{{ pill('TEST','test') }}{% endif %} {{ pill(r.status) }} <span class="nvo-level {{ rd.legal.level }}">{{ rd.legal.label }}</span></h2>
+  <dl class="nvo-dl">
+    <div><dt>Bestelling</dt><dd><a href="{{ url_for('control', section='bestellingen', id=rd.order.id) }}#detail">{{ rd.order.order_number }}</a></dd></div>
+    <div><dt>Klant</dt><dd>{{ r.customer_name }}<br><small>{{ r.customer_email }}</small></dd></div>
+    <div><dt>Leverancier</dt><dd>{{ rd.supplier_name }}{% if rd.supplier %}<br><small>{{ ov.methods[rd.supplier.method] }} · {{ rd.supplier.connection_status }}</small>{% endif %}</dd></div>
+    <div><dt>Soort</dt><dd>{{ ov.kinds[r.kind] }}</dd></div>
+    <div><dt>Reden</dt><dd>{{ r.reason or 'Niet opgegeven' }}</dd></div>
+    <div><dt>Herroepingsdatum</dt><dd>{{ rd.legal.withdrawal.strftime('%d-%m-%Y') }}{% if r.within_withdrawal_period == 0 %}<br>{{ pill('Na bedenktijd gemeld – controleren','warn') }}{% endif %}</dd></div>
+    <div><dt>Klant stuurt terug vóór</dt><dd>{{ rd.legal.return_by.strftime('%d-%m-%Y') }}</dd></div>
+    <div><dt>Wettelijke deadline terugbetaling</dt><dd>{{ rd.legal.deadline.strftime('%d-%m-%Y') if rd.legal.deadline else 'Na ontvangst' }}<br><small>{{ rd.legal.rule }}</small></dd></div>
+    <div><dt>Product ontvangen</dt><dd>{{ r.product_received_at[:10] if r.product_received_at else '—' }}</dd></div>
+    <div><dt>Verzendbewijs ontvangen</dt><dd>{{ r.proof_received_at[:10] if r.proof_received_at else '—' }}</dd></div>
+    <div><dt>Aanmelding leverancier</dt><dd>{{ r.forward_state }}{% if r.forward_error %}<br><small class="nvo-err">{{ r.forward_error }}</small>{% endif %}{% if r.supplier_rma %}<br>RMA: <b>{{ r.supplier_rma }}</b>{% endif %}</dd></div>
+    <div><dt>Bevestigd door leverancier</dt><dd>{{ (r.supplier_confirmed_at[:10] ~ ' (' ~ r.supplier_confirmation_source ~ ')') if r.supplier_confirmed_at else 'Nog niet bevestigd' }}</dd></div>
+  </dl>
+  {% if r.note %}<p class="notice">Toelichting klant: {{ r.note }}</p>{% endif %}
+  {% if rd.siblings %}<p class="notice">Deze aanvraag is gesplitst per leverancier. Andere delen: {% for s in rd.siblings %}<a href="{{ url_for('control', section='retourbeheer', id=s.id) }}#detail">{{ s.return_number }}</a> ({{ ov.suppliers.get(s.supplier_slug, s.supplier_slug) or '—' }}, {{ s.status }}){{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
+  <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Product</th><th>SKU</th><th>Aantal retour</th><th>Stukprijs</th></tr></thead><tbody>{% for l in rd.lines %}<tr><td>{{ l.name }}</td><td>{{ l.sku or '—' }}</td><td>{{ l.qty }}</td><td>{{ ov.euro(l.unit_price_cents) }}</td></tr>{% endfor %}</tbody></table></div>
+  {% if rd.files %}<h3>Foto's en verzendbewijzen</h3><ul class="nvo-files">{% for f in rd.files %}<li><a href="{{ url_for('nv_orders.return_file', file_id=f.id) }}" target="_blank" rel="noopener">{{ '📷' if f.kind == 'foto' else '🧾' }} {{ f.filename }}</a> <small>{{ (f.size_bytes/1024)|round|int }} KB · {{ f.uploaded_at[:16]|replace('T',' ') }}</small></li>{% endfor %}</ul>{% endif %}
+  {% if rd.shipments %}<h3>Retourzending(en)</h3><ul class="nvo-list">{% for s in rd.shipments %}<li>{{ ov.carriers[s.carrier][0] }} <a href="{{ s.tracking_url }}" target="_blank" rel="noopener noreferrer">{{ s.tracking_number }}</a> · {{ s.last_status }}</li>{% endfor %}</ul>{% endif %}
+  {% if ov.can_manage %}
+  <h3>Acties</h3>
+  <div class="nvo-forms">
+    {% if r.forward_state in ('niet_gestart', 'mislukt') %}
+    <form method="post" action="{{ url_for('nv_orders.return_action', return_id=r.id, action='doorsturen') }}" class="nv-admin-form">{{ csrf() }}<h3>Automatisch aanmelden</h3><p>Via API of e-mail van de leverancier, als die koppeling is getest en aan staat. Dubbele aanmelding wordt voorkomen.</p><button type="submit">{{ 'Opnieuw proberen' if r.forward_state == 'mislukt' else 'Aanmelden bij leverancier' }}</button></form>
+    <form method="post" action="{{ url_for('nv_orders.return_action', return_id=r.id, action='handmatig-aangemeld') }}" class="nv-admin-form">{{ csrf() }}<h3>Handmatig aangemeld</h3><p>Je hebt de retour zelf bij de leverancier gemeld (portaal, mail, telefoon).</p><label>RMA/retournummer leverancier (optioneel)<input name="rma" maxlength="60"></label><button type="submit">Registreren</button></form>
+    {% endif %}
+    {% if r.forward_state in ('verzonden', 'handmatig', 'gesimuleerd') and not r.supplier_confirmed_at %}
+    <form method="post" action="{{ url_for('nv_orders.return_action', return_id=r.id, action='bevestiging') }}" class="nv-admin-form">{{ csrf() }}<h3>Bevestiging leverancier</h3><p>Alleen registreren als de leverancier de retour echt heeft geaccepteerd.</p><label>RMA-nummer{% if rd.supplier and rd.supplier.rma_required %} (verplicht){% endif %}<input name="rma" maxlength="60" value="{{ r.supplier_rma }}"></label><button type="submit">Bevestiging registreren</button></form>
+    {% if rd.supplier and rd.supplier.status_sync %}<form method="post" action="{{ url_for('nv_orders.return_action', return_id=r.id, action='status-sync') }}" class="nv-admin-form">{{ csrf() }}<h3>Status ophalen</h3><button type="submit">Status bij leverancier ophalen</button></form>{% endif %}
+    {% endif %}
+    <form method="post" action="{{ url_for('nv_orders.return_action', return_id=r.id, action='instructies') }}" class="nv-admin-form">{{ csrf() }}<h3>Retourinstructies sturen</h3><label>Instructies (leeg = retouradres en voorwaarden van de leverancier)<textarea name="instructies" rows="3" maxlength="3000"></textarea></label><button type="submit">Instructies sturen</button></form>
+    <form method="post" action="{{ url_for('nv_orders.return_action', return_id=r.id, action='label') }}" class="nv-admin-form">{{ csrf() }}<h3>Retourlabel</h3><label>Link naar label<input type="url" name="label_url" placeholder="https://" value="{{ r.label_url }}" required></label><button type="submit">Label beschikbaar maken</button></form>
+    <form method="post" action="{{ url_for('nv_orders.shipment_add') }}" class="nv-admin-form">{{ csrf() }}<input type="hidden" name="return_id" value="{{ r.id }}"><input type="hidden" name="next" value="retourbeheer"><h3>Retourzending registreren</h3><p>Geldt als bewijs van terugzending.</p><label>Vervoerder<select name="carrier"><option value="">Automatisch</option>{% for k, c in ov.carriers.items() %}<option value="{{ k }}">{{ c[0] }}</option>{% endfor %}</select></label><label>Trackingnummer<input name="tracking_number" required maxlength="60"></label><button type="submit">Opslaan</button></form>
+    {% if not r.proof_received_at %}<form method="post" action="{{ url_for('nv_orders.return_action', return_id=r.id, action='verzendbewijs') }}" class="nv-admin-form">{{ csrf() }}<h3>Verzendbewijs ontvangen</h3><label>Toelichting<input name="note" maxlength="300" placeholder="Bijv. bewijs per e-mail ontvangen"></label><button type="submit">Registreren</button></form>{% endif %}
+    {% if not r.product_received_at %}<form method="post" action="{{ url_for('nv_orders.return_action', return_id=r.id, action='ontvangen') }}" class="nv-admin-form">{{ csrf() }}<h3>Retourproduct ontvangen</h3><label>Ontvangen op<input type="date" name="received_at" required></label><button type="submit">Ontvangst registreren</button></form>{% endif %}
+    {% if not r.collected_by_nuvemixa %}<form method="post" action="{{ url_for('nv_orders.return_action', return_id=r.id, action='ophalen') }}" class="nv-admin-form">{{ csrf() }}<h3>NUVEMIXA haalt op</h3><p>Dan vervalt het recht om de terugbetaling op te schorten.</p><button type="submit" class="secondary">Ophalen registreren</button></form>{% endif %}
+    <form method="post" action="{{ url_for('nv_orders.return_action', return_id=r.id, action='status') }}" class="nv-admin-form">{{ csrf() }}<h3>Status handmatig wijzigen</h3><label>Status<select name="status">{% for s in ov.statuses %}<option{% if s == r.status %} selected{% endif %}>{{ s }}</option>{% endfor %}</select></label><label>Notitie<input name="note" maxlength="300"></label><button type="submit">Opslaan</button></form>
+    {% if r.status not in ('Afgerond',) %}<form method="post" action="{{ url_for('nv_orders.return_action', return_id=r.id, action='afronden') }}" class="nv-admin-form">{{ csrf() }}<h3>Afronden</h3><button type="submit" class="secondary">Retour afronden</button></form>{% endif %}
+  </div>
+  {% if ov.can_refund %}<p><a class="integration-status" href="{{ url_for('control', section='terugbetalingen', q=r.return_number) }}">Terugbetaling voor deze retour → {{ ov.euro(rd.proposal.total) }} voorgesteld</a></p>{% endif %}
+  {% endif %}
+  <h3>Statusgeschiedenis</h3>
+  <ol class="nvo-timeline">{% for e in rd.log %}<li><b>{{ e.to_status }}</b>{% if e.from_status and e.from_status != e.to_status %} <small>(was: {{ e.from_status }})</small>{% endif %} <small>{{ e.at[:16]|replace('T',' ') }} UTC · {{ origin(e.origin) }}{% if e.actor %} · {{ e.actor }}{% endif %}</small>{% if e.note %}<br>{{ e.note }}{% endif %}</li>{% endfor %}</ol>
+  <h3>Klantberichten</h3><ul class="nvo-list">{% for m in rd.mails %}<li>{{ m.template_key }} · {{ pill(m.status, 'ok' if m.status == 'verzonden' else 'warn') }} · {{ m.created_at[:16]|replace('T',' ') }}</li>{% else %}<li>Geen.</li>{% endfor %}</ul>
+</section>{% endif %}
+<section class="panel">
+  {% set status_options = [('open','Openstaand'),('rood','Rood: actie vereist / overschreden'),('oranje','Oranje: deadline nadert')] %}
+  {% for s in ov.statuses %}{% if status_options.append((s, s)) %}{% endif %}{% endfor %}
+  {{ search('Zoek op retournummer, bestelling, klant of leverancier…', status_options) }}
+  <div class="admin-table-wrap"><table class="admin-table nvo-table"><thead><tr><th>Retour</th><th>Bestelling</th><th>Klant</th><th>Leverancier</th><th>Soort</th><th>Status</th><th>Termijn</th><th>Aangemeld</th></tr></thead><tbody>
+  {% for r in ov.returns %}<tr><td data-label="Retour"><a href="{{ url_for('control', section='retourbeheer', id=r.id) }}#detail"><strong>{{ r.return_number }}</strong></a> {% if r.is_test %}{{ pill('TEST','test') }}{% endif %}</td><td data-label="Bestelling">{{ r.order_number }}</td><td data-label="Klant">{{ r.customer_name }}</td><td data-label="Leverancier">{{ r.supplier }}</td><td data-label="Soort">{{ ov.kinds[r.kind].split(' (')[0] }}</td><td data-label="Status">{{ pill(r.status) }}</td><td data-label="Termijn"><span class="nvo-level {{ r.legal.level }}">{{ r.legal.label }}</span></td><td data-label="Aangemeld">{{ r.created_at[:10] }}</td></tr>
+  {% else %}<tr><td colspan="8">Geen retouren gevonden.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+{% if ov.can_manage %}<section class="panel"><details><summary><b>Retour aanmaken namens een klant</b></summary><p>Kies een bestelling onder <a href="{{ url_for('control', section='bestellingen') }}">Alle bestellingen</a> en gebruik daar ‘Retour aanmaken’ (producten en aantallen per bestelling).</p></details></section>{% endif %}
+
+{# ======================================================== TERUGBETALINGEN ========================================= #}
+{% elif ov.section == 'terugbetalingen' %}
+<section class="panel">
+  <h2>Betaalprovider en veiligheid</h2>
+  <p>Terugbetaling via de oorspronkelijke betaalmethode (Mollie). Een terugbetaling geldt pas als uitgevoerd na bevestiging door Mollie, of na handmatige registratie van de Mollie-terugbetalings-ID (apart gemarkeerd). De klant is nooit afhankelijk van terugbetaling door de leverancier aan NUVEMIXA.</p>
+  <div class="nvo-cards">
+    <div class="nvo-card"><b>Mollie API-sleutel</b>{{ pill('Aanwezig' if ov.mollie_key else 'Nog activeren: MOLLIE_API_KEY', 'ok' if ov.mollie_key else 'warn') }}</div>
+    <div class="nvo-card"><b>Verbindingstest</b>{{ pill('Geslaagd' if ov.settings.refunds_provider_tested == '1' else 'Niet getest', 'ok' if ov.settings.refunds_provider_tested == '1' else 'warn') }}</div>
+    <div class="nvo-card"><b>Automatisch terugbetalen</b>{{ pill('AAN' if ov.settings.refunds_auto_enabled == '1' else 'UIT (standaard)', 'ok' if ov.settings.refunds_auto_enabled == '1' else 'warn') }}<small>Uit = je voert de terugbetaling zelf uit in Mollie en registreert de bevestiging hier.</small></div>
+    <div class="nvo-card"><b>Totaal terugbetaald (echt)</b><span class="nvo-big">{{ ov.euro(ov.refunds_total) }}</span></div>
+  </div>
+  {% if ov.is_owner %}<div class="nvo-actions">
+    <form method="post" action="{{ url_for('nv_orders.refund_provider_test') }}">{{ csrf() }}<button type="submit" class="secondary">Mollie-verbinding testen (alleen-lezen)</button></form>
+    {% if ov.settings.refunds_auto_enabled == '1' %}<form method="post" action="{{ url_for('nv_orders.order_settings') }}">{{ csrf() }}<input type="hidden" name="key" value="refunds_auto_enabled"><input type="hidden" name="value" value="0"><input type="hidden" name="next" value="terugbetalingen"><button type="submit">Automatisch terugbetalen UITZETTEN</button></form>
+    {% else %}<form method="post" action="{{ url_for('nv_orders.order_settings') }}" class="nvo-inline">{{ csrf() }}<input type="hidden" name="key" value="refunds_auto_enabled"><input type="hidden" name="value" value="1"><input type="hidden" name="next" value="terugbetalingen"><label class="nvo-check"><input type="checkbox" name="consent" value="1" required> Ik geef toestemming voor automatische terugbetalingen via Mollie</label><button type="submit" {% if ov.settings.refunds_provider_tested != '1' %}disabled title="Test eerst de verbinding"{% endif %}>Aanzetten</button></form>{% endif %}
+  </div>{% endif %}
+</section>
+<section class="panel">
+  {{ search('Zoek op retournummer of bestelnummer…', [('open','Nog niet terugbetaald'),('rood','Rood: actie vereist / overschreden'),('oranje','Oranje: deadline nadert'),('groen','Groen')]) }}
+  <div class="admin-table-wrap"><table class="admin-table nvo-table nvo-refunds"><thead><tr><th>Bestelling / retour</th><th>Betaald</th><th>Producten</th><th>Terug te betalen</th><th>Verzendkosten</th><th>Betaalmethode</th><th>Herroeping</th><th>Deadline</th><th>Product ontv.</th><th>Bewijs ontv.</th><th>Status</th><th>Uitgevoerd</th></tr></thead><tbody>
+  {% for x in ov.refund_rows %}{% set r = x.ret %}{% set o = x.order %}
+  <tr class="nvo-row-{{ x.legal.level }}"><td data-label="Bestelling / retour"><b>{{ o.order_number }}</b><br><a href="{{ url_for('control', section='retourbeheer', id=r.id) }}#detail">{{ r.return_number }}</a> {% if r.is_test %}{{ pill('TEST','test') }}{% endif %}</td>
+    <td data-label="Betaald">{{ ov.euro(o.total_cents) }}</td><td data-label="Producten">{% for l in x.proposal.lines %}{{ l.qty }}× {{ l.name }}{{ '<br>'|safe if not loop.last }}{% endfor %}</td>
+    <td data-label="Terug te betalen"><b>{{ ov.euro(x.proposal.total) }}</b>{% if x.proposal.already %}<br><small>al: {{ ov.euro(x.proposal.already) }}</small>{% endif %}</td>
+    <td data-label="Verzendkosten" title="{{ x.proposal.shipping_why }}">{{ ov.euro(x.proposal.shipping) }}</td><td data-label="Methode">{{ o.payment_method or 'Onbekend' }}</td>
+    <td data-label="Herroeping">{{ x.legal.withdrawal.strftime('%d-%m-%Y') }}</td><td data-label="Deadline"><span class="nvo-level {{ x.legal.level }}">{{ x.legal.deadline.strftime('%d-%m-%Y') if x.legal.deadline else '—' }}</span><br><small>{{ x.legal.label }}</small></td>
+    <td data-label="Product ontvangen">{{ r.product_received_at[:10] if r.product_received_at else '—' }}</td><td data-label="Bewijs ontvangen">{{ r.proof_received_at[:10] if r.proof_received_at else '—' }}</td>
+    <td data-label="Status">{% for f in x.refunds %}{{ pill(ov.refund_statuses[f.status], 'ok' if f.status in ('bevestigd','handmatig_bevestigd') else ('test' if f.status == 'gesimuleerd' else ('bad' if f.status == 'mislukt' else 'warn'))) }} {{ ov.euro(f.amount_cents) }} ({{ f.kind }}){% if f.error %}<br><small class="nvo-err">{{ f.error }}</small>{% endif %}<br>{% else %}{{ pill(r.status) }}{% endfor %}</td>
+    <td data-label="Uitgevoerd">{% for f in x.refunds if f.confirmed_at %}{{ f.confirmed_at[:10] }}<br><small>{{ f.confirmation_source }}</small>{% else %}—{% endfor %}</td></tr>
+  {% if ov.can_refund %}<tr class="nvo-actions-row"><td colspan="12"><div class="nvo-forms">
+    {% if x.proposal.total > 0 %}<form method="post" action="{{ url_for('nv_orders.refund_create') }}" class="nv-admin-form nvo-inline">{{ csrf() }}<input type="hidden" name="return_id" value="{{ r.id }}"><input type="hidden" name="nonce" value="{{ ov.nonce }}{{ r.id }}">
+      <label>Bedrag (€)<input name="amount" inputmode="decimal" required value="{{ '%.2f'|format(x.proposal.total/100) }}" size="8"></label>
+      <label>Waarvan verzendkosten (€)<input name="shipping" inputmode="decimal" value="{{ '%.2f'|format(x.proposal.shipping/100) }}" size="6"></label>
+      <label class="nvo-check"><input type="checkbox" name="other_method_consent" value="1"> Klant stemde uitdrukkelijk in met andere methode</label>
+      <button type="submit">{{ 'Terugbetalen via Mollie' if ov.settings.refunds_auto_enabled == '1' else 'Terugbetaling registreren' }}</button><small>Kleiner bedrag = gedeeltelijke terugbetaling.</small></form>{% endif %}
+    {% for f in x.refunds if f.status in ('handmatig_uitvoeren','in_behandeling','aangemaakt') %}
+      <form method="post" action="{{ url_for('nv_orders.refund_action', refund_id=f.id, action='bevestigen') }}" class="nv-admin-form nvo-inline">{{ csrf() }}
+        {% if f.is_test %}<button type="submit" class="secondary">TEST: bevestiging simuleren</button>{% else %}<label>Mollie-terugbetalings-ID<input name="provider_reference" placeholder="re_…" pattern="re_[A-Za-z0-9]{6,40}" required></label><button type="submit">Uitgevoerd in Mollie – registreren</button>{% endif %}</form>
+      {% if f.provider_refund_id and not f.is_test %}<form method="post" action="{{ url_for('nv_orders.refund_action', refund_id=f.id, action='status') }}">{{ csrf() }}<button type="submit" class="secondary">Status bij Mollie ophalen</button></form>{% endif %}
+    {% endfor %}
+  </div></td></tr>{% endif %}
+  {% else %}<tr><td colspan="12">Nog geen retouren waarvoor een terugbetaling nodig is.</td></tr>{% endfor %}</tbody></table></div>
+  <p class="nvo-legend"><span class="nvo-level groen">Groen</span> geen naderende deadline · <span class="nvo-level oranje">Oranje</span> deadline nadert of opschorting na de termijn · <span class="nvo-level rood">Rood</span> actie vereist of termijn overschreden</p>
+</section>
+{% endif %}
+
+{% if ov.is_owner %}<section class="panel"><details><summary><b>Testfase-schakelaars (alleen eigenaar)</b></summary>
+  <p>Standaard staat alles uit. Testbestellingen (@example.test) worden nooit naar echte klanten, leveranciers of Mollie gestuurd, ook niet als een schakelaar aan staat.</p>
+  {% for key, label in [('customer_emails_live','Klantmails echt versturen'),('supplier_forward_live','Retouren echt naar leveranciers sturen')] %}
+  <form method="post" action="{{ url_for('nv_orders.order_settings') }}" class="nvo-inline">{{ csrf() }}<input type="hidden" name="key" value="{{ key }}"><input type="hidden" name="next" value="{{ ov.section }}"><input type="hidden" name="value" value="{{ '0' if ov.settings[key] == '1' else '1' }}">
+    <b>{{ label }}:</b> {{ pill('AAN' if ov.settings[key] == '1' else 'UIT', 'ok' if ov.settings[key] == '1' else 'warn') }}
+    {% if ov.settings[key] != '1' %}<label class="nvo-check"><input type="checkbox" name="consent" value="1" required> Ik geef toestemming</label>{% endif %}
+    <button type="submit" class="secondary">{{ 'Uitzetten' if ov.settings[key] == '1' else 'Aanzetten' }}</button></form>{% endfor %}
+  <h3>Auditlogboek (laatste 25)</h3>
+  <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Tijd (UTC)</th><th>Wie</th><th>Actie</th><th>Onderdeel</th><th>Detail</th></tr></thead><tbody>{% for a in ov.audit %}<tr><td>{{ a.at[:16]|replace('T',' ') }}</td><td>{{ a.actor }}</td><td>{{ a.action }}</td><td>{{ a.entity }} {{ a.entity_id }}</td><td><small>{{ a.detail[:160] }}</small></td></tr>{% else %}<tr><td colspan="5">Nog geen acties.</td></tr>{% endfor %}</tbody></table></div>
+</details></section>{% endif %}
+{% endif %}
+</div>

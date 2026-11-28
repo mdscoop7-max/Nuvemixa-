@@ -1,0 +1,26 @@
+{% set ov = orders_view %}
+<link rel="stylesheet" href="{{ url_for('static', filename='nv-orders.css') }}?v={{ nv_static_version('nv-orders.css') }}">
+<div class="nvo">
+{% for category, message in get_flashed_messages(with_categories=true) %}<p class="notice nvo-flash nvo-{{ category }}" role="{{ 'status' if category == 'success' else 'alert' }}">{{ message }}</p>{% endfor %}
+<header class="nvo-head"></header>
+{% if ov.error %}<section class="panel"><p class="notice" role="alert">{{ ov.error }}</p></section>{% else %}
+<section class="panel"><h2>Verzending</h2>
+  <p>Klantmails gaan via de bestaande e-maildienst (Resend). Status: {% if ov.resend %}<b>ingesteld</b>{% else %}<b>nog activeren</b> (RESEND_API_KEY en CONTACT_FROM_EMAIL){% endif %}. Echt versturen naar klanten: <b>{{ 'AAN' if ov.settings.customer_emails_live == '1' else 'UIT (testfase)' }}</b>. Testadressen (@example.test, .invalid) worden nooit gemaild.</p>
+  <p>Beschikbare velden: {% for p in ov.placeholders %}<code>{{ '{{' }} {{ p }} {{ '}}' }}</code> {% endfor %}</p></section>
+{% if ov.preview %}<section class="panel" id="preview"><h2>Voorbeeld: {{ ov.preview.subject }}</h2><iframe class="nvo-preview" title="Voorbeeld e-mail" sandbox srcdoc="{{ ov.preview.html }}"></iframe></section>{% endif %}
+<section class="panel"><h2>Templates ({{ ov.templates|length }})</h2>
+{% for t in ov.templates %}<details class="nvo-template"{% if ov.preview and ov.preview.key == t.key %} open{% endif %}><summary><b>{{ t.label }}</b> {% if t.custom %}<span class="state-pill">aangepast {{ t.updated_at[:10] }}</span>{% else %}<span class="state-pill">standaard</span>{% endif %}</summary>
+  <form method="post" action="{{ url_for('nv_orders.template_save', key=t.key) }}" class="nv-admin-form">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+    <label>Onderwerp<input name="subject" value="{{ t.subject }}" maxlength="200" required></label>
+    <label>Tekst<textarea name="body" rows="8" maxlength="5000" required>{{ t.body }}</textarea></label>
+    <div class="nvo-actions"><button type="submit"{% if not ov.can_manage %} disabled{% endif %}>Opslaan</button><a class="integration-status" href="{{ url_for('control', section='e-mailtemplates', preview=t.key) }}#preview">Voorbeeld bekijken</a></div>
+  </form></details>{% endfor %}
+</section>
+<section class="panel"><h2>Uitgaande berichten (laatste 60)</h2>
+  <div class="admin-table-wrap"><table class="admin-table nvo-table"><thead><tr><th>Tijd</th><th>Template</th><th>Aan</th><th>Status</th><th>Melding</th><th></th></tr></thead><tbody>
+  {% for m in ov.outbox %}<tr><td data-label="Tijd">{{ m.created_at[:16]|replace('T',' ') }}</td><td data-label="Template">{{ m.template_key }}</td><td data-label="Aan">{{ ov.mask(m.to_email) }}</td><td data-label="Status"><span class="state-pill nvo-pill {{ 'ok' if m.status == 'verzonden' else ('bad' if m.status == 'mislukt' else 'warn') }}">{{ m.status }}</span></td><td data-label="Melding"><small>{{ m.error }}</small></td>
+  <td>{% if m.status in ('mislukt', 'testmodus') and ov.can_manage %}<form method="post" action="{{ url_for('nv_orders.outbox_retry', mail_id=m.id) }}"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button type="submit" class="secondary">Opnieuw</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="6">Nog geen berichten.</td></tr>{% endfor %}</tbody></table></div></section>
+{% endif %}
+</div>

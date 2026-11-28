@@ -37,6 +37,13 @@ WRITE_ENDPOINTS = frozenset({
     "nv_manage.save_viral",
     "nv_manage.seo_scan",
     "nv_manage.team",
+    # Bestellingen, Track & Trace, retourbeheer en terugbetalingen (orderregister op Neon)
+    "nv_orders.order_delivered", "nv_orders.order_settings", "nv_orders.order_test_create", "nv_orders.order_woo_import",
+    "nv_orders.outbox_retry", "nv_orders.refund_action", "nv_orders.refund_create", "nv_orders.refund_provider_test",
+    "nv_orders.return_action", "nv_orders.return_manual_create", "nv_orders.shipment_add", "nv_orders.shipment_status",
+    "nv_orders.shipment_sync", "nv_orders.shipment_sync_all", "nv_orders.supplier_map_product", "nv_orders.supplier_save",
+    "nv_orders.supplier_test", "nv_orders.template_save", "nv_orders.mollie_webhook", "nv_orders.tracking_webhook",
+    "nv_orders_api.api",   # retourformulier van de webshop (ondertekende serverkoppeling)
 })
 # Externe (betaalde) AI-aanroepen: tijdens de migratie geblokkeerd.
 AI_ENDPOINTS = frozenset({

@@ -807,6 +807,13 @@ def verify_form_csrf():
 
     if request.endpoint in ("trendmix_assistant", "webshop_visits.webshop_visit"):
         return
+    if request.endpoint in nv_orders_web.WEBHOOK_ENDPOINTS + nv_orders_api.ENDPOINTS:
+        # Geen browserformulieren: eigen verificatie (handtekening/HMAC of terugvragen bij de provider).
+        request.max_content_length = nv_orders_api.MAX_BODY
+        return
+    if request.endpoint in nv_return_pages.UPLOAD_ENDPOINTS:
+        request.max_content_length = 34 * 1024 * 1024
+        request.max_form_memory_size = 512 * 1024
 
     if request.endpoint in ("nv_manage.catalog", "nv_manage.extra_editor") and allowed("product_add", "product_edit", "image_manage"):
         # Alleen voor ingelogde beheerders: ruimte voor één productfoto (max. 5 MB) bij 'Extra producten'.
@@ -1285,6 +1292,17 @@ app.extensions["nuvemixa_live_orders"] = live_orders_enabled
 app.extensions["nuvemixa_catalog_api"] = (CATEGORIES, catalog_items, slugify)
 
 app.register_blueprint(nuvemixa_woo_blueprint)
+
+# NUVEMIXA bestellingen, Track & Trace, retourbeheer en terugbetalingen (een systeem, opslag op Neon)
+import nv_orders_web  # noqa: E402
+import nv_orders_api  # noqa: E402
+import nv_return_pages  # noqa: E402
+app.register_blueprint(nv_orders_web.bp)
+app.register_blueprint(nv_orders_api.bp)
+# Retourformulier/volgen draaien in de webshop. Op het dashboard alleen lokaal of als expliciet aangezet.
+if os.getenv("NUVEMIXA_RETURN_PAGES", "") == "1":
+    app.register_blueprint(nv_return_pages.bp)
+app.extensions["nuvemixa_current_customer"] = lambda: _current_customer()
 
 
 
@@ -2268,6 +2286,10 @@ def control():
         "administratie": "Administratie",
 
         "publicatie": "Productpublicatie",
+        "verzendingen": "Verzendingen", "track-trace": "Track & Trace", "retourbeheer": "Retourbeheer",
+        "terugbetalingen": "Terugbetalingen", "leverancierskoppelingen": "Leverancierskoppelingen",
+        "verzendinstellingen": "Verzendinstellingen", "retourinstellingen": "Retourinstellingen",
+        "e-mailtemplates": "E-mailtemplates",
 
     }
 
@@ -2283,7 +2305,15 @@ def control():
         "categorieen": "Bekijk de productgroepen en hun catalogusaantallen.",
         "extra-producten": "Voeg per hoofdcategorie extra producten toe. Nieuwe producten staan eerst als concept en zijn pas in de webshop te zien als jij ze zichtbaar zet.",
 
-        "bestellingen": "Bestellingen zodra een echte orderbron is gekoppeld.",
+        "bestellingen": "Centraal orderregister met pakketten, retouren en terugbetalingen per bestelling.",
+        "verzendingen": "Alle pakketten per bestelling, leverancier en vervoerder.",
+        "track-trace": "Status van bestel- en retourzendingen, vertragingen en synchronisatie.",
+        "retourbeheer": "Retouraanvragen afhandelen: leverancier, retourzending, termijnen en status.",
+        "terugbetalingen": "Wettelijke termijnen bewaken en terugbetalingen veilig registreren.",
+        "leverancierskoppelingen": "API-, e-mail- en handmatige koppelingen per leverancier.",
+        "verzendinstellingen": "Vervoerder, trackingbron en doorlooptijden per leverancier.",
+        "retourinstellingen": "Retouradres, voorwaarden, kosten, labels en RMA per leverancier.",
+        "e-mailtemplates": "Nederlandstalige klantmails voor bestellingen en retouren beheren.",
 
         "klanten": "Beveiligd klantenoverzicht zodra klantbeheer beschikbaar is.",
         "accountbeheer": "Beheer toegang tot het NUVEMIXA-dashboard.",
@@ -2391,7 +2421,8 @@ def control():
     }
 
     supplier_rows, supplier_error = (admin_local_records("suppliers") if section == "leveranciers" else (None, None))
-    supplier_links = nv_supplier_integrations.view() if section == "leveranciers" else None
+    supplier_links = nv_supplier_integrations.view() if section == "leverancierskoppelingen" else None
+    orders_view = nv_orders_web.dashboard_view(section, request.args)
 
     research_rows, research_error = (admin_local_records("research") if section == "onderzoek" else (None, None))
     product_margin = None
@@ -2621,6 +2652,7 @@ def control():
 
         supplier_rows=supplier_rows,
         supplier_links=supplier_links,
+        orders_view=orders_view,
         supplier_directory=supplier_directories('NL') if section == 'leveranciers' else (),
         supplier_ai=nv_supplier_ai.view_context() if section == 'leveranciers' else None,
         web_discovery=nv_web_discovery_view.view_context(section),

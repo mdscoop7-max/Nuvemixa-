@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ 'Mijn bestellingen' if mode == 'account' else 'Bestelling volgen' }} | NUVEMIXA</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
+<link rel="stylesheet" href="{{ url_for('static', filename='nv-retour.css') }}?v=20261128-2">
+</head>
+<body class="nvr-body">
+{% include "_nvr_icons.html" %}
+{% macro ic(name, cls='') %}<svg class="nvr-ic {{ cls }}" aria-hidden="true"><use href="#nvr-{{ name }}"/></svg>{% endmacro %}
+<div class="nvr-shell">
+  <header class="nvr-top">
+    <a class="nvr-logo" href="/" aria-label="NUVEMIXA – naar de webshop"><img src="{{ url_for('static', filename='nuvemixa-logo-test.png') }}?v=20261110-logo-test" alt="NUVEMIXA" width="216" height="72"></a>
+    <span class="nvr-title">{{ ic('truck') }}{{ 'Mijn bestellingen' if mode == 'account' else 'Bestelling volgen' }}</span>
+  </header>
+  <main class="nvr-card">
+  {% if mode == 'lookup' %}
+    <div class="nvr-heading">{{ ic('truck', 'nvr-heading-ic') }}<div><h1>Bestelling of retour volgen</h1><p>Vul je bestelnummer en e-mailadres in. Je ziet daarna de status en Track &amp; Trace.</p></div></div>
+    {% if error %}<p class="nvr-alert" role="alert">{{ error }}</p>{% endif %}
+    <form class="nvr-form nvr-narrow" method="post" action="{{ url_for('nv_return_pages.track_lookup') }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+      <div class="nvr-col">
+        <div class="nvr-field"><label for="t-order">Bestelnummer</label><div class="nvr-input">{{ ic('hash') }}<input id="t-order" name="order_number" required maxlength="40" placeholder="Bijv. NV-10025"></div></div>
+        <div class="nvr-field"><label for="t-email">E-mailadres</label><div class="nvr-input">{{ ic('mail') }}<input id="t-email" type="email" name="email" required maxlength="254" placeholder="jouw@email.nl" autocomplete="email"></div></div>
+      </div>
+      <button class="nvr-button nvr-submit" type="submit">{{ ic('truck') }}Status bekijken</button>
+    </form>
+  {% elif mode == 'account' %}
+    <div class="nvr-heading">{{ ic('box', 'nvr-heading-ic') }}<div><h1>Mijn bestellingen</h1><p>Bekijk je bestellingen, volg je pakket of retourneer een product.</p></div></div>
+    {% if error %}<p class="nvr-alert" role="alert">{{ error }}</p>{% endif %}
+    <ul class="nvr-orders">{% for o in orders %}
+      <li><div><b>{{ o.order_number }}</b><small>{{ o.ordered_at }} · {{ o.total }} · {{ o.status }}</small></div>
+        <div class="nvr-row-actions"><a class="nvr-link" href="{{ url_for('nv_return_pages.track_view', token=o.token) }}">Volgen</a>
+        {% if o.can_return %}<a class="nvr-button nvr-small" href="{{ url_for('nv_return_pages.return_form', bestelling=o.order_number) }}">{{ ic('return') }}Product retourneren</a>{% endif %}</div></li>
+    {% else %}<li>{{ 'Er zijn nog geen bestellingen aan je account gekoppeld.' if not error else '' }}</li>{% endfor %}</ul>
+  {% else %}
+    <div class="nvr-heading">{{ ic('box', 'nvr-heading-ic') }}<div><h1>Bestelling {{ data.order_number }}</h1><p>Besteld op {{ data.ordered_at }} · Status: <b>{{ data.status }}</b>{% if data.delivered_at %} · Afgeleverd op {{ data.delivered_at }}{% endif %}</p></div></div>
+    {% if message %}<p class="nvr-alert nvr-alert-ok" role="status">{{ message }}</p>{% endif %}
+    <section class="nvr-section"><h2>{{ ic('truck') }}Pakketten</h2>
+      {% for s in data.shipments %}<article class="nvr-ship"><header><b>{{ 'Retourzending' if s.kind == 'retour' else 'Pakket' }} · {{ s.carrier }}</b>
+        {% if s.tracking_url %}<a href="{{ s.tracking_url }}" target="_blank" rel="noopener noreferrer">{{ s.tracking_number }} ↗</a>{% else %}<span>{{ s.tracking_number }}</span>{% endif %}
+        <span class="nvr-pill">{{ s.status }}</span></header>
+        <p class="nvr-muted">{% if s.shipped_at %}Verzonden {{ s.shipped_at }}{% endif %}{% if s.expected_at %} · Verwacht {{ s.expected_at }}{% endif %}</p>
+        {% if s.events %}<ol class="nvr-steps">{% for e in s.events %}<li><b>{{ e.status }}</b> <small>{{ e.at }}{% if e.location %} · {{ e.location }}{% endif %}</small>{% if e.description and e.description != e.status %}<br>{{ e.description }}{% endif %}</li>{% endfor %}</ol>{% endif %}
+      </article>{% else %}<p class="nvr-muted">Nog geen Track &amp; Trace beschikbaar. Je ontvangt een e-mail zodra je pakket is verzonden.</p>{% endfor %}
+    </section>
+    <section class="nvr-section"><h2>{{ ic('return') }}Retouren</h2>
+      {% for r in data.returns %}<article class="nvr-ship"><header><b>{{ r.return_number }}</b><span class="nvr-pill">{{ r.status }}</span></header>
+        <p class="nvr-muted">{% for l in r.lines %}{{ l.qty }}× {{ l.name }}{{ ', ' if not loop.last }}{% endfor %} · aangemeld {{ r.created_at }}</p>
+        <ol class="nvr-steps">{% for s in r.steps %}<li><b>{{ s.label }}</b> <small>{{ s.at }}</small></li>{% endfor %}</ol>
+        {% if r.label_url %}<p><a class="nvr-link" href="{{ r.label_url }}" target="_blank" rel="noopener noreferrer">Retourlabel downloaden ↗</a></p>{% endif %}
+        {% if r.needs_proof %}<details class="nvr-proof"><summary>Verzendbewijs of trackingnummer doorgeven</summary>
+          <form method="post" action="{{ url_for('nv_return_pages.track_proof', token=token) }}" enctype="multipart/form-data" class="nvr-form nvr-narrow">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="return_number" value="{{ r.return_number }}">
+            <div class="nvr-col"><div class="nvr-field"><label for="p-{{ loop.index }}">Trackingnummer retourzending</label><div class="nvr-input">{{ ic('hash') }}<input id="p-{{ loop.index }}" name="tracking_number" maxlength="60"></div></div>
+            <div class="nvr-field"><label for="f-{{ loop.index }}">Of verzendbewijs (JPG, PNG of PDF, max. 5 MB)</label><input id="f-{{ loop.index }}" type="file" name="proof" accept="image/jpeg,image/png,application/pdf"></div></div>
+            <button class="nvr-button nvr-submit" type="submit">Verzenden</button></form></details>
+          <p class="nvr-muted">Stuur je retour vóór {{ r.return_by }} terug.</p>{% endif %}
+      </article>{% else %}<p class="nvr-muted">Geen retouren.</p>{% endfor %}
+      {% if data.lines|selectattr('available', 'gt', 0)|list %}<a class="nvr-button nvr-small" href="{{ url_for('nv_return_pages.return_form', bestelling=data.order_number) }}">{{ ic('return') }}Product retourneren</a>{% endif %}
+    </section>
+  {% endif %}
+  </main>
+</div>
+</body>
+</html>

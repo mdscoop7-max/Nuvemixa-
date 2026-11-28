@@ -728,7 +728,7 @@
 </section>
 {% include "_dashboard_web_discovery.html" %}
 {% set pv = platforms_view('nv-pcs-lev', 'Leveranciers- en dropshippingplatforms', 'Volgt de zoekterm en categorie van de live zoekopdracht hierboven (of de algemene pagina als je niets invult).', ['suppliers', 'markets', 'tools'], cat_source='#nv-wd-form [name=category]', term_source='#nv-wd-form [name=term]', country_source='#nv-wd-form [name=country]', open_first=False) %}{% include "_platform_cards.html" %}
-{% include "_dashboard_supplier_links.html" %}
+<section class="panel"><h2>Koppelingen en instellingen</h2><p>API-koppelingen (CJdropshipping, EPROLO, SaleHoo) en de retouraanmelding per leverancier staan onder <a href="{{ url_for('control', section='leverancierskoppelingen') }}">Leverancierskoppelingen</a>; verzend- en retourgegevens onder <a href="{{ url_for('control', section='verzendinstellingen') }}">Verzendinstellingen</a> en <a href="{{ url_for('control', section='retourinstellingen') }}">Retourinstellingen</a>.</p></section>
 <section class="panel"><h2>Leveranciersfeed controleren</h2>
 <p>Upload een leveranciers-CSV met de kolommen <code>sku,name,price,stock</code>. NUVEMIXA controleert alleen het formaat; er wordt niets geïmporteerd of gepubliceerd.</p>
 <form method="post" action="{{ url_for('admin_supplier_feed_preview') }}" enctype="multipart/form-data" class="nv-admin-feed-form">
@@ -762,15 +762,12 @@
 </tbody></table></div>
 {% endif %}
 </section>
-{% elif section == "bestellingen" %}
-<section class="panel"><h2>Bestellingen — gecontroleerde bron</h2>
-<p>Alleen-lezen overzicht van de recentste WooCommerce-orders als deze bestaande orderbron veilig is ingesteld. Geen fictieve omzet, klantadressen of betaalbevestigingen.</p>
-{% if order_error %}<div class="notice" role="status">{{ order_error }}</div>{% else %}
-<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Ordernummer</th><th>Datum</th><th>Status volgens WooCommerce</th><th>Bedrag volgens WooCommerce</th></tr></thead><tbody>
-{% for row in order_rows %}<tr><td><strong>#{{ row.id }}</strong></td><td>{{ row.date }}</td><td>{{ row.status }}</td><td>{{ row.currency }} {{ row.total }}</td></tr>{% else %}<tr><td colspan="4">De gekoppelde bron bevat geen bestellingen in de recentste resultaten.</td></tr>{% endfor %}
-</tbody></table></div>{% endif %}
-{% if is_admin %}<a href="{{ url_for('admin_integrations') }}" class="integration-status">Controleer integratie-instellingen</a><p><a href="{{ url_for('admin_mollie_check') }}" class="integration-status" target="_blank" rel="noopener">Controleer Mollie-verbinding (alleen lezen) →</a></p>{% endif %}
-</section>
+{% elif section in ("bestellingen", "verzendingen", "track-trace", "retourbeheer", "terugbetalingen") and orders_view %}
+{% include "_dashboard_orders.html" %}
+{% elif section in ("leverancierskoppelingen", "verzendinstellingen", "retourinstellingen") and orders_view %}
+{% include "_dashboard_supplier_ops.html" %}
+{% elif section == "e-mailtemplates" and orders_view %}
+{% include "_dashboard_email_templates.html" %}
 {% elif section == "instellingen" %}
 <section class="panel integration"><div class="integration-icon" aria-hidden="true">⚙</div><h2>Integratiebeheer</h2>
 <p>Bekijk welke API-instellingen aanwezig zijn. Een ingestelde sleutel betekent niet dat betalingen, verzending, productpublicatie of scans werken.</p>
