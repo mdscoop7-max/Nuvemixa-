@@ -814,9 +814,10 @@ def verify_form_csrf():
     if request.endpoint == "nv_finance.bank_import":
         request.max_content_length = 3 * 1024 * 1024
         request.max_form_memory_size = 512 * 1024
-    if request.endpoint == "nv_promotions.update":
+    if request.endpoint == "nv_promotions.update" and admin_is_authenticated():
         request.max_content_length = 45 * 1024 * 1024
         request.max_form_memory_size = 512 * 1024
+        request.max_form_parts = 1200
     if request.endpoint in nv_return_pages.UPLOAD_ENDPOINTS:
         request.max_content_length = 34 * 1024 * 1024
         request.max_form_memory_size = 512 * 1024

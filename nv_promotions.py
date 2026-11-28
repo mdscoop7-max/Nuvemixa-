@@ -104,7 +104,7 @@ def price_product(product, rules):
     applicable = [r for r in rules if active(r) and matches(r, product)]
     singles = [discounted_total(r, regular, 1) for r in applicable if r['kind'] not in {'bogo', 'three_two'}]
     best = min([current] + singles)
-    result.update(price=best / 100, promotion_regular_cents=regular, promotion_rules=applicable)
+    result.update(price=best / 100, promotion_regular_cents=regular, promotion_existing_cents=current, promotion_rules=applicable)
     if best < current:
         # No invented prior price / percentage reference: preserve historical reference only.
         result.update(old_price=None, badge='Actieprijs', on_offer=True, offer_list=True)
@@ -116,7 +116,8 @@ def price_product(product, rules):
 def line_discount(line, at=None):
     current = int(line['unit_cents']) * int(line['qty'])
     regular = int(line.get('promotion_regular_cents', line['unit_cents']))
-    candidates = [discounted_total(r, regular, int(line['qty']))
+    candidates = [int(line.get('promotion_existing_cents',line['unit_cents'])) * int(line['qty'])]
+    candidates += [discounted_total(r, regular, int(line['qty']))
                   for r in line.get('promotion_rules', []) if active(r, at) and matches(r, line)]
     return current - min([current] + candidates)
 

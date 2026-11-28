@@ -112,6 +112,22 @@ def test_per_card_draft_and_preview_do_not_publish(administrator, local_db):
     assert response.status_code==200 and 'Aangepast' in response.text and 'Niet opslaan' not in response.text
 
 
+def test_full_multipart_form_and_anonymous_limits(administrator, local_db):
+    import io
+    data=fields('sponsors')
+    data.update(op='save',r0_enabled='0')
+    # The browser posts all 24 cards, including empty file inputs, as multipart.
+    for i in range(24):
+        data[f'r{i}_image_file']=(io.BytesIO(b''),'')
+        data[f'r{i}_logo_file']=(io.BytesIO(b''),'')
+    response=administrator.post('/admin/nv/promotions/sponsors',data=data,content_type='multipart/form-data')
+    assert response.status_code==303, response.text
+    assert web.read('sponsors')['revision']==1
+    anonymous=app.app.test_client()
+    response=anonymous.post('/admin/nv/promotions/sponsors',data={'large':'x'*70000})
+    assert response.status_code==413
+
+
 def rule(kind='percent', amount=4000):
     return dict(enabled=True, start=(rules.now()-timedelta(days=1)).isoformat(), end=(rules.now()+timedelta(days=1)).isoformat(),
                 kind=kind, amount=amount, categories=['gadgets'], products=[])
