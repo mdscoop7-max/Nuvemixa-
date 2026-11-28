@@ -814,6 +814,9 @@ def verify_form_csrf():
     if request.endpoint == "nv_finance.bank_import":
         request.max_content_length = 3 * 1024 * 1024
         request.max_form_memory_size = 512 * 1024
+    if request.endpoint == "nv_promotions.update":
+        request.max_content_length = 45 * 1024 * 1024
+        request.max_form_memory_size = 512 * 1024
     if request.endpoint in nv_return_pages.UPLOAD_ENDPOINTS:
         request.max_content_length = 34 * 1024 * 1024
         request.max_form_memory_size = 512 * 1024
@@ -1284,6 +1287,8 @@ from nv_db_diagnostic import bp as db_diagnostic_bp
 app.register_blueprint(db_diagnostic_bp)
 
 app.register_blueprint(management_blueprint)
+import nv_promotions_web
+nv_promotions_web.register(app)
 from nv_public_catalog import bp as public_catalog_bp
 app.register_blueprint(public_catalog_bp)
 
@@ -2266,7 +2271,7 @@ def control():
 
         "bestellingen": "Bestellingen", "klanten": "Klanten", "accountbeheer": "Accountbeheer", "kortingen": "Kortingen & acties",
 
-        "marketing": "Marketing", "seo": "SEO & GEO", "rankfix": "RankFix AI",
+        "sponsor": "Sponsorbeheer", "marketing": "Marketing", "seo": "SEO & GEO", "rankfix": "RankFix AI",
 
         "statistieken": "Statistieken", "leveranciers": "Leveranciers & dropshipping",
 
@@ -2622,6 +2627,7 @@ def control():
         products=featured_products,
 
         filtered_products=filtered_products,
+        all_products=all_products,
         extra_groups=extra_groups,
         livegang=livegang,
 

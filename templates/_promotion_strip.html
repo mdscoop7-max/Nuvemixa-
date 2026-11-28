@@ -1,0 +1,11 @@
+<section class="nv-promotions" aria-label="Aanbiedingen en digitale diensten">
+{% if promotion_offers %}<div class="nv-offers">
+{% for row in promotion_offers %}<a data-promotion-id="{{ row.id }}" class="nv-deal nv-deal-{{ row.id }}" href="{{ row.link }}" style="--promo-bg:{{ row.background }};--promo-color:{{ row.color }}">
+<span class="nv-ribbon">TIJDELIJK</span><div class="nv-deal-copy"><strong class="nv-deal-title"><span aria-hidden="true">{{ '◷' if row.id == '0' else '◇' }}</span> {{ row.title }}</strong>
+{% if row.subtitle %}<span>{{ row.subtitle }}</span>{% endif %}<b class="nv-deal-claim">{{ row.offer_text or ('Actie instellen' if preview else '') }}</b><span>{{ row.description }}</span><span class="nv-deal-button">{{ row.button }} <b aria-hidden="true">›</b></span></div>
+{% if row.image %}<img class="nv-deal-image" src="{{ row.image }}" alt="" loading="lazy">{% endif %}</a>{% endfor %}
+</div>{% endif %}
+{% if promotion_sponsors %}<p class="nv-sponsor-disclosure">Advertentie · externe digitale diensten · NUVEMIXA kan een commissie ontvangen.</p><div class="nv-sponsor-strip"><div class="nv-sponsor-intro">Handige Digitale<br>Diensten via<br><strong>NUVEMIXA</strong><span aria-hidden="true">›</span></div>
+{% for row in promotion_sponsors %}<a data-promotion-id="{{ row.id }}" class="nv-sponsor nv-sponsor-{{ row.id }}" href="{{ row.link or '#' }}" target="_blank" rel="sponsored noopener noreferrer" style="--promo-bg:{{ row.background }};--promo-color:{{ row.color }}">
+{% if row.image %}<img class="nv-sponsor-scene" src="{{ row.image }}" alt="" loading="lazy">{% endif %}<span class="nv-sponsor-copy">{% if row.logo %}<img class="nv-sponsor-logo" src="{{ row.logo }}" alt="{{ row.name }}">{% else %}<strong>{{ row.name }}</strong>{% endif %}<span>{{ row.description }}</span><b>{{ row.offer_text }}</b></span><span class="nv-sponsor-arrow" aria-hidden="true">›</span></a>{% endfor %}</div>{% endif %}
+</section>
