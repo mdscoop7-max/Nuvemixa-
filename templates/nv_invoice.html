@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ 'Creditfactuur' if inv.kind == 'creditfactuur' else 'Factuur' }} {{ inv.number }} | NUVEMIXA</title><meta name="robots" content="noindex">
+<style>
+body{font-family:Inter,Segoe UI,Arial,sans-serif;color:#101b35;background:#f2f6fb;margin:0;padding:24px}
+.inv{max-width:820px;margin:auto;background:#fff;border:1px solid #e2edf9;border-radius:14px;padding:32px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap}
+.top img{height:56px}h1{margin:0 0 6px;font-size:26px}.muted{color:#61738d;font-size:13px}
+.test{background:#fff3de;border:1px solid #f0c987;color:#8a5a00;border-radius:8px;padding:8px 12px;font-weight:800;margin:14px 0}
+table{width:100%;border-collapse:collapse;margin:20px 0}th,td{padding:9px 8px;border-bottom:1px solid #e2edf9;text-align:left;font-size:14px}.num{text-align:right}
+.tot td{font-weight:800}@media print{body{background:#fff;padding:0}.inv{border:0}button{display:none}}
+</style></head><body><div class="inv">
+<div class="top"><img src="{{ url_for('static', filename='nuvemixa-logo-test.png') }}" alt="NUVEMIXA"><div><h1>{{ 'Creditfactuur' if inv.kind == 'creditfactuur' else 'Factuur' }} {{ inv.number }}</h1>
+<div class="muted">Datum: {{ inv.issued_on }}<br>Bestelling: {{ inv.order_ref }}{% if inv.return_ref %}<br>Retour: {{ inv.return_ref }}{% endif %}{% if inv.credit_of %}<br>Crediteert factuur: {{ inv.credit_of }}{% endif %}{% if inv.payment_ref %}<br>Betaalreferentie: {{ inv.payment_ref }}{% endif %}</div></div></div>
+{% if inv.is_test %}<div class="test">TESTFACTUUR – geen echte factuur, telt niet mee in de administratie.</div>{% endif %}
+<p><b>Aan:</b> {{ inv.customer_name }} ({{ inv.country }})</p>
+<p class="muted">Bedrijfsgegevens (KvK, btw-nummer, adres) worden automatisch toegevoegd zodra ze in de instellingen zijn vastgelegd; een echte factuur wordt pas uitgereikt na livegang.</p>
+<table><thead><tr><th>Omschrijving</th><th class="num">Aantal</th><th class="num">Stukprijs</th><th class="num">Bedrag</th></tr></thead><tbody>
+{% for l in lines %}<tr><td>{{ l.omschrijving }}</td><td class="num">{{ l.aantal }}</td><td class="num">{{ euro(l.stukprijs) }}</td><td class="num">{{ euro(l.bedrag) }}</td></tr>{% endfor %}
+<tr><td colspan="3" class="num">Totaal excl. btw</td><td class="num">{{ euro(inv.net_cents) }}</td></tr>
+<tr><td colspan="3" class="num">Btw ({{ schemes.get(inv.vat_scheme, inv.vat_scheme) }})</td><td class="num">{{ euro(inv.vat_cents) }}</td></tr>
+<tr class="tot"><td colspan="3" class="num">Totaal</td><td class="num">{{ euro(inv.gross_cents) }}</td></tr></tbody></table>
+<button onclick="print()">Afdrukken / PDF</button></div></body></html>

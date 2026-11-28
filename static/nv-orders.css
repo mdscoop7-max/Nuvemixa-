@@ -83,3 +83,4 @@ a.nvo-metric:hover{border-color:#0757bd}
 .nvo .nv-admin-form label>input,.nvo .nv-admin-form label>select,.nvo .nv-admin-form label>textarea{width:100%!important}
 .nvo .nv-admin-form button{justify-self:start}
 .nvo .nvo-inline{display:flex!important;flex-wrap:wrap;align-items:flex-end}
+.nvo-metric b span{font-size:inherit;font-weight:inherit}.nvo-card .nvo-big span{font-size:inherit}

@@ -811,6 +811,9 @@ def verify_form_csrf():
         # Geen browserformulieren: eigen verificatie (handtekening/HMAC of terugvragen bij de provider).
         request.max_content_length = nv_orders_api.MAX_BODY
         return
+    if request.endpoint == "nv_finance.bank_import":
+        request.max_content_length = 3 * 1024 * 1024
+        request.max_form_memory_size = 512 * 1024
     if request.endpoint in nv_return_pages.UPLOAD_ENDPOINTS:
         request.max_content_length = 34 * 1024 * 1024
         request.max_form_memory_size = 512 * 1024
@@ -1299,6 +1302,8 @@ import nv_orders_api  # noqa: E402
 import nv_return_pages  # noqa: E402
 app.register_blueprint(nv_orders_web.bp)
 app.register_blueprint(nv_orders_api.bp)
+import nv_finance_web  # noqa: E402  (Beheer → Administratie: centrale financiële administratie)
+app.register_blueprint(nv_finance_web.bp)
 # Retourformulier/volgen draaien in de webshop. Op het dashboard alleen lokaal of als expliciet aangezet.
 if os.getenv("NUVEMIXA_RETURN_PAGES", "") == "1":
     app.register_blueprint(nv_return_pages.bp)
@@ -2549,8 +2554,10 @@ def control():
                       "schrijven_klaar": nv_publicatie.write_connection_ready() and __import__("nv_woo_writer").configured(), "ontbrekend": __import__("nv_woo_writer").missing_configuration(), "min_marge": nv_publicatie.MIN_MARGE}
     if section == "administratie" and is_admin:
         import nv_administratie
+        import nv_finance_web
         admin_overview = {"test": nv_administratie.test_overview(),
-                          "echt": nv_administratie.real_orders(order_rows), "echt_fout": order_error}
+                          "echt": nv_administratie.real_orders(order_rows), "echt_fout": order_error,
+                          "finance": nv_finance_web.view(request.args)}
 
     admin_customer_rows = []
     admin_customer_error = None
