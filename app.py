@@ -1580,5 +1580,8 @@ register_local_platform(__import__(__name__))
 from nv_presentation import register as register_presentation
 register_presentation(app)
 
+from nv_storefront_promotions import register as register_promotions
+register_promotions(app)
+
 if __name__ == '__main__':
     app.run(host='127.0.0.1', debug=False)
