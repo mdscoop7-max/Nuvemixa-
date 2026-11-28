@@ -35,9 +35,9 @@ RETURN_STATUSES = (
     "Nieuw", "In behandeling", "Doorgestuurd naar leverancier", "Bevestigd door leverancier",
     "Retourinstructies verzonden", "Retourlabel beschikbaar", "Onderweg naar leverancier",
     "Verzendbewijs ontvangen", "Retour ontvangen", "Terugbetaling vereist", "Terugbetaling in behandeling",
-    "Terugbetaald", "Afgerond", "Probleem met retour",
+    "Terugbetaald", "Afgerond", "Probleem met retour", "Afgewezen (gemotiveerd)",
 )
-OPEN_STATUSES = frozenset(RETURN_STATUSES) - {"Terugbetaald", "Afgerond"}
+OPEN_STATUSES = frozenset(RETURN_STATUSES) - {"Terugbetaald", "Afgerond", "Afgewezen (gemotiveerd)"}
 RETURN_KINDS = {
     "herroeping": "Wettelijke herroeping (bedenktijd)",
     "defect": "Defect of beschadigd product",
@@ -1294,6 +1294,10 @@ EMAIL_TEMPLATES = {
         "Hallo {{klant}},\n\nWe hebben {{bedrag}} terugbetaald voor retour {{retournummer}} via je oorspronkelijke betaalmethode. Afhankelijk van je bank kan het enkele dagen duren voordat het bedrag zichtbaar is."),
     "retour_afgerond": ("Retour afgerond", "Retour {{retournummer}} is afgerond",
         "Hallo {{klant}},\n\nRetour {{retournummer}} is afgerond. Bedankt voor je geduld en tot ziens bij NUVEMIXA."),
+    "aanvullende_informatie": ("Aanvullende informatie gevraagd", "Vraag over je retour {{retournummer}}",
+        "Hallo {{klant}},\n\nOm je retour {{retournummer}} goed af te handelen hebben we nog wat informatie nodig:\n\n{{instructies}}\n\nJe kunt eenvoudig antwoorden op deze e-mail. Je wettelijke rechten blijven ongewijzigd."),
+    "retour_afgewezen": ("Retour afgewezen (gemotiveerd)", "Besluit over je retour {{retournummer}}",
+        "Hallo {{klant}},\n\nWe hebben je retour {{retournummer}} zorgvuldig beoordeeld en kunnen deze helaas niet accepteren.\n\nReden: {{instructies}}\n\nBen je het hier niet mee eens? Neem dan contact met ons op; je wettelijke rechten blijven onverminderd van kracht."),
 }
 PLACEHOLDERS = ("klant", "bestelnummer", "retournummer", "trackinglink", "trackingnummer", "vervoerder", "bedrag",
                 "instructies", "labellink", "volglink", "retourlink", "meldingsdatum")

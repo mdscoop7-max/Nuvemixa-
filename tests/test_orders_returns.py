@@ -344,7 +344,7 @@ def test_email_templates_edit_render_and_failure(monkeypatch):
         t = core.template(db, "retour_ontvangen")
     html = core.render_html(core.render_text(t["subject"], {"retournummer": "RET-1"}), core.render_text(t["body"], {"klant": "Sam"}))
     assert "NUVE" in html and "&lt;script&gt;" in html and "RET-1" in html
-    assert len(core.EMAIL_TEMPLATES) == 13
+    assert len(core.EMAIL_TEMPLATES) == 15
     order = make_order()
     monkeypatch.setenv("RESEND_API_KEY", "re_x")
     monkeypatch.setenv("CONTACT_FROM_EMAIL", "shop@nuvemixa.nl")
@@ -387,7 +387,8 @@ def test_dashboard_end_to_end_return_flow(administrator):  # noqa: F811
     assert len(rets) == 2
     rid = rets[0]["id"]
     page = administrator.get(f"/dashboard?section=retourbeheer&id={rid}").get_data(as_text=True)
-    assert rets[0]["return_number"] in page and "Statusgeschiedenis" in page
+    assert rets[0]["return_number"] in page and "Tijdlijn" in page
+    administrator.post(f"/dashboard/retouren/{rid}/beoordelen", data={"_csrf_token": CSRF_TOKEN})
     administrator.post(f"/dashboard/retouren/{rid}/handmatig-aangemeld", data={"_csrf_token": CSRF_TOKEN, "rma": "R1"})
     administrator.post(f"/dashboard/retouren/{rid}/ontvangen", data={"_csrf_token": CSRF_TOKEN, "received_at": date.today().isoformat()})
     page = administrator.get("/dashboard?section=terugbetalingen").get_data(as_text=True)

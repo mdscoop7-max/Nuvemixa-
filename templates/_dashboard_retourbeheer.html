@@ -1,0 +1,187 @@
+{# Bestellingen → Retourbeheer: visuele workflow (zelfde retourgegevens, geen tweede systeem) #}
+<link rel="stylesheet" href="{{ url_for('static', filename='nv-returns-flow.css') }}?v={{ nv_static_version('nv-returns-flow.css') }}">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<symbol id="rf-inbox" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
+<symbol id="rf-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"/></symbol>
+<symbol id="rf-clipboard" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h4"/></symbol>
+<symbol id="rf-box" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5V8z"/><path d="M3.3 7.6 12 12.6l8.7-5M12 22v-9.4"/></symbol>
+<symbol id="rf-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20v-1a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v1M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20v-1a5 5 0 0 0-3-4.6"/></symbol>
+<symbol id="rf-route" viewBox="0 0 24 24"><path d="M2 6h11v10H2zM13 9h4l3 3v4h-7"/><circle cx="6" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></symbol>
+<symbol id="rf-euro" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="13" rx="2"/><path d="M2.5 10h19M16 15h2"/></symbol>
+<symbol id="rf-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m7.5 12.5 3 3 6-6.5"/></symbol>
+<symbol id="rf-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4.5M12 17.5v.5"/></symbol>
+<symbol id="rf-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
+<symbol id="rf-truck" viewBox="0 0 24 24"><path d="M2 6h11v10H2zM13 9h4l3 3v4h-7"/><circle cx="6" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></symbol>
+<symbol id="rf-cart" viewBox="0 0 24 24"><path d="M3 4h2l2.2 10.5a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H6.2"/><circle cx="9" cy="20" r="1.3"/><circle cx="17" cy="20" r="1.3"/></symbol>
+<symbol id="rf-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></symbol>
+<symbol id="rf-note" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5z"/><path d="M14 3v5h5M8 12h8M8 16h6"/></symbol>
+<symbol id="rf-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.6v.6M12 17v.5"/></symbol>
+<symbol id="rf-x" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m8.5 8.5 7 7M15.5 8.5l-7 7"/></symbol>
+<symbol id="rf-ledger" viewBox="0 0 24 24"><path d="M4 4h12a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3z"/><path d="M8 9h7M8 13h7"/></symbol>
+<symbol id="rf-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+</defs></svg>
+{% macro ic(name) %}<svg class="rf-ic" aria-hidden="true"><use href="#rf-{{ name }}"/></svg>{% endmacro %}
+{% macro csrf() %}<input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+
+{# --------------------------------------------------- overzichtskaarten -------------------------------------------- #}
+<nav class="rf-cards" aria-label="Retouren per behandelfase">
+{% for key, meta in ov.bucket_meta.items() %}
+  {% set active = ov.status_filter == 'kaart:' ~ key %}
+  <a class="rf-card rf-{{ meta[1] }}{% if active %} is-active{% endif %}" href="{{ url_for('control', section='retourbeheer', status=('' if active else 'kaart:' ~ key)) }}"{% if active %} aria-current="true"{% endif %}>
+    {{ ic(meta[2]) }}<span>{{ meta[0] }}</span><b>{{ ov.buckets[key] }}</b></a>
+{% endfor %}
+</nav>
+
+<div class="rf-layout">
+{# --------------------------------------------------- lijst ---------------------------------------------------------- #}
+<aside class="rf-list panel" aria-label="Retouraanvragen">
+  <form class="rf-search" method="get" action="{{ url_for('control') }}" role="search"><input type="hidden" name="section" value="retourbeheer">
+    <label class="sr-only" for="rf-q">Zoeken</label><input id="rf-q" type="search" name="q" value="{{ ov.q }}" placeholder="Retour-, bestelnummer of klant…" maxlength="80">
+    <label class="sr-only" for="rf-st">Status</label><select id="rf-st" name="status"><option value="">Alle statussen</option><option value="open"{% if ov.status_filter == 'open' %} selected{% endif %}>Openstaand</option>{% for s in ov.statuses %}<option{% if ov.status_filter == s %} selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+    <button type="submit">Zoek</button></form>
+  <h2>Retouraanvragen ({{ ov.returns|length }})</h2>
+  <ul>
+  {% for r in ov.returns %}
+    {% set cur = (ov.return_detail and ov.return_detail.ret.id == r.id) %}
+    <li><a href="{{ url_for('control', section='retourbeheer', id=r.id, status=ov.status_filter, q=ov.q) }}#detail" class="rf-item{% if cur %} is-current{% endif %}"{% if cur %} aria-current="true"{% endif %}>
+      <span class="rf-item-top"><b>{{ r.return_number }}</b>{% if r.is_test %}<span class="rf-tag">TEST</span>{% endif %}</span>
+      <span class="rf-pill rf-{{ ov.bucket_meta[r.bucket][1] }}">{{ r.status }}</span>
+      <small>Bestelling {{ r.order_number }} · {{ r.customer_name }}</small>
+      <small>{{ r.created_at[:10] }} · <span class="nvo-level {{ r.legal.level }}">{{ r.legal.label }}</span></small></a></li>
+  {% else %}<li class="rf-empty">Geen retouraanvragen voor dit filter.</li>{% endfor %}
+  </ul>
+</aside>
+
+{% if ov.return_detail %}{% set rd = ov.return_detail %}{% set r = rd.ret %}{% set cp = rd.current_phase %}
+{# --------------------------------------------------- detail -------------------------------------------------------- #}
+<section class="rf-detail panel" id="detail" aria-labelledby="rf-title">
+  <header class="rf-head">
+    <h2 id="rf-title">Retour: {{ r.return_number }}</h2>
+    {% if r.is_test %}<span class="rf-tag">TEST</span>{% endif %}
+    <span class="rf-pill rf-{{ cp.color if cp else 'groen' }}">{{ r.status }}</span>
+  </header>
+  <p class="rf-meta">Bestelling: <b>{{ rd.order.order_number }}</b> · Klant: <b>{{ r.customer_name }}</b> · Datum retour: <b>{{ r.created_at[:10] }}</b> · Leverancier: <b>{{ rd.supplier_name }}</b></p>
+
+  <ol class="rf-steps" aria-label="Behandelfasen">
+  {% for p in rd.phases %}
+    <li class="rf-step rf-{{ p.color }} is-{{ p.state }}"{% if p.state == 'huidig' %} aria-current="step"{% endif %}>
+      <span class="rf-dot" aria-hidden="true">{% if p.state == 'klaar' %}✓{% elif p.state == 'overgeslagen' %}–{% else %}{{ loop.index }}{% endif %}</span>
+      <span class="rf-step-title">{{ p.title }}</span>
+      <span class="rf-step-state">{{ {'klaar': 'Afgerond', 'huidig': 'Huidige fase', 'open': 'Nog niet', 'overgeslagen': 'Vervallen'}[p.state] }}</span>
+      {% if p.stamp %}<small class="rf-step-when">{{ p.stamp.at[:16]|replace('T',' ') }}<br>{{ p.stamp.actor or 'systeem' }}</small>{% endif %}
+    </li>
+  {% endfor %}
+  </ol>
+
+  {% if cp %}
+  <div class="rf-phase rf-{{ cp.color }}">
+    {{ ic(cp.icon) }}
+    <div class="rf-phase-text"><h3>Fase {{ (rd.phases|map(attribute='key')|list).index(cp.key) + 1 }}: {{ cp.title }}</h3>
+      <p>{{ {'nieuw': 'Nieuwe aanvraag ontvangen.', 'controleren': 'Controleer de retourgegevens, het product en de reden van retour.', 'leverancier': 'Meld de retour aan bij de leverancier (automatisch of handmatig). De terugbetaling wacht hier nooit op.', 'instructies': 'Stuur de klant het retouradres en eventueel een retourlabel.', 'onderweg': 'Wacht op de retourzending of het verzendbewijs van de klant.', 'ontvangen': 'Registreer de ontvangst van het retourproduct.', 'terugbetaling': 'Bereid de terugbetaling voor via de oorspronkelijke betaalmethode.', 'afgerond': 'Controleer alles en sluit het dossier.'}[cp.key] }}</p>
+      {% for p in rd.phases if p.exception %}<p class="rf-exception">{{ ic('alert') }} {{ p.exception }}</p>{% endfor %}
+    </div>
+    <div class="rf-phase-action">
+    {% if not ov.can_manage %}<span class="rf-locked">Alleen-lezen</span>
+    {% elif cp.key in ('nieuw', 'controleren') %}
+      <form method="post" action="{{ url_for('nv_orders.return_action', return_id=r.id, action='beoordelen') }}">{{ csrf() }}<input type="hidden" name="note" value="Retour beoordeeld: gegevens, product en reden gecontroleerd.">
+        <button type="submit" class="rf-btn rf-oranje">{{ ic('check') }}Retour beoordelen</button></form>
+    {% elif cp.key == 'leverancier' %}
+      {% if rd.supplier and rd.supplier.method != 'handmatig' %}<form method="post" action="{{ url_for('nv_orders.return_action', return_id=r.id, action='doorsturen') }}">{{ csrf() }}<button type="submit" class="rf-btn rf-paars">{{ ic('truck') }}Leverancier informeren</button></form>{% endif %}
+      <form method="post" action="{{ url_for('nv_orders.return_action', return_id=r.id, action='handmatig-aangemeld') }}" class="rf-mini">{{ csrf() }}<input name="rma" maxlength="60" placeholder="RMA (optioneel)" aria-label="RMA-nummer"><button type="submit" class="rf-btn rf-paars">{{ ic('truck') }}Handmatig gemeld</button></form>
+    {% elif cp.key == 'instructies' %}
+      <form method="post" action="{{ url_for('nv_orders.return_action', return_id=r.id, action='instructies') }}">{{ csrf() }}<button type="submit" class="rf-btn rf-turquoise" data-confirm="Retourinstructies (retouradres en voorwaarden van de leverancier) naar de klant sturen?">{{ ic('mail') }}Instructies versturen</button></form>
+    {% elif cp.key == 'onderweg' %}
+      <a class="rf-btn rf-indigo" href="{{ url_for('control', section='track-trace', status='retour') }}">{{ ic('route') }}Retourzending volgen</a>
+    {% elif cp.key == 'ontvangen' %}
+      <form method="post" action="{{ url_for('nv_orders.return_action', return_id=r.id, action='ontvangen') }}" class="rf-mini">{{ csrf() }}<input type="date" name="received_at" required aria-label="Ontvangen op"><button type="submit" class="rf-btn rf-donkergroen">{{ ic('box') }}Ontvangst registreren</button></form>
+    {% elif cp.key == 'terugbetaling' %}
+      {% if cp.allowed %}<a class="rf-btn rf-oranje" href="{{ url_for('control', section='terugbetalingen', q=r.return_number) }}">{{ ic('euro') }}Terugbetaling voorbereiden</a>
+      {% else %}<button type="button" class="rf-btn rf-oranje" disabled aria-describedby="rf-block">{{ ic('euro') }}Terugbetaling voorbereiden</button><small id="rf-block">{{ cp.blocked }}</small>{% endif %}
+    {% elif cp.key == 'afgerond' %}
+      {% if cp.allowed %}<form method="post" action="{{ url_for('nv_orders.return_action', return_id=r.id, action='afronden') }}">{{ csrf() }}<button type="submit" class="rf-btn rf-groen" data-confirm="Dossier {{ r.return_number }} definitief afsluiten?">{{ ic('check') }}Dossier afsluiten</button></form>
+      {% else %}<button type="button" class="rf-btn rf-groen" disabled aria-describedby="rf-block2">{{ ic('check') }}Dossier afsluiten</button><small id="rf-block2">{{ cp.blocked }}</small>{% endif %}
+    {% endif %}
+    </div>
+  </div>
+  {% else %}<div class="rf-phase rf-groen">{{ ic('check') }}<div class="rf-phase-text"><h3>Dossier afgesloten</h3><p>Alle fasen zijn afgerond{% if rd.facts.rejected %} (retour gemotiveerd afgewezen){% endif %}.</p></div></div>{% endif %}
+
+  <div class="rf-grid">
+    <div class="rf-box"><h3>{{ ic('box') }}Terug te sturen product(en)</h3>
+      {% for l in rd.lines %}<p><b>{{ l.name }}</b><br><small>Aantal: {{ l.qty }} · Prijs: {{ ov.euro(l.unit_price_cents) }}{% if l.sku %} · SKU {{ l.sku }}{% endif %}</small></p>{% endfor %}
+      {% if rd.files %}<p class="rf-files">{% for f in rd.files %}<a href="{{ url_for('nv_orders.return_file', file_id=f.id) }}" target="_blank" rel="noopener">{{ '📷' if f.kind == 'foto' else '🧾' }} {{ f.filename }}</a> {% endfor %}</p>{% endif %}</div>
+    <div class="rf-box"><h3>{{ ic('help') }}Reden van retour</h3><p>{{ r.reason or 'Niet opgegeven (bij herroeping niet verplicht)' }}</p>{% if r.note %}<p><small>“{{ r.note }}”</small></p>{% endif %}<p><small>Soort: {{ ov.kinds[r.kind] }}</small></p></div>
+    <div class="rf-box"><h3>{{ ic('clipboard') }}Retourinformatie</h3><dl class="rf-dl">
+      <dt>Retournummer</dt><dd>{{ r.return_number }}</dd><dt>Bestelnummer</dt><dd>{{ rd.order.order_number }}</dd>
+      <dt>Retourmelding</dt><dd>{{ r.withdrawal_at[:16]|replace('T',' ') }}</dd><dt>Leverancier</dt><dd>{{ rd.supplier_name }}{% if r.supplier_rma %} · RMA {{ r.supplier_rma }}{% endif %}</dd>
+      <dt>Verzendbewijs</dt><dd>{{ 'Ontvangen ' ~ r.proof_received_at[:10] if r.proof_received_at else 'Nog niet' }}</dd>
+      <dt>Product</dt><dd>{{ 'Ontvangen ' ~ r.product_received_at[:10] if r.product_received_at else 'Nog niet ontvangen' }}</dd></dl></div>
+    <div class="rf-box rf-deadline rf-level-{{ rd.legal.level }}"><h3>{{ ic('calendar') }}Termijn &amp; deadline</h3><dl class="rf-dl">
+      <dt>Retourmelding</dt><dd>{{ rd.legal.withdrawal.strftime('%d-%m-%Y') }}</dd>
+      <dt>Uiterste terugbetaling</dt><dd>{{ rd.legal.deadline.strftime('%d-%m-%Y') if rd.legal.deadline else 'Na ontvangst/beoordeling' }}</dd>
+      <dt>Resterende dagen</dt><dd><span class="nvo-level {{ rd.legal.level }}">{{ rd.legal.label }}</span></dd>
+      <dt>Opschorting</dt><dd>{% if rd.legal.withhold %}Rechtmatig opgeschort tot product of verzendbewijs binnen is{% elif r.collected_by_nuvemixa %}Geen: NUVEMIXA haalt zelf op{% else %}Niet (meer) van toepassing{% endif %}</dd></dl>
+      <p><small>{{ rd.legal.rule }}</small></p></div>
+  </div>
+
+  <h3>Tijdlijn</h3>
+  <ol class="nvo-timeline">{% for e in rd.log %}<li><b>{{ e.to_status }}</b> <small>{{ e.at[:16]|replace('T',' ') }} UTC · {{ ov.origins.get(e.origin, e.origin) }}{% if e.actor %} · {{ e.actor }}{% endif %}</small>{% if e.note %}<br>{{ e.note }}{% endif %}</li>{% endfor %}</ol>
+</section>
+
+{# --------------------------------------------------- zijbalk: terugbetaling + acties ------------------------------ #}
+<aside class="rf-side">
+  <section class="panel rf-refund"><h3>{{ ic('euro') }}Terugbetaling (voorstel)</h3>
+    <dl class="rf-dl rf-money">
+      <dt>Oorspronkelijk betaald</dt><dd>{{ ov.euro(rd.order.total_cents) }}</dd>
+      <dt>Productbedrag</dt><dd>{{ ov.euro(rd.proposal.products) }}</dd>
+      <dt>Productkorting</dt><dd>{{ '−' ~ ov.euro(rd.discount) if rd.discount else '€0,00' }}</dd>
+      <dt>Verzendkosten</dt><dd title="{{ rd.proposal.shipping_why }}">{{ ov.euro(rd.proposal.shipping) }}</dd>
+      <dt>Eerder terugbetaald</dt><dd>{{ ov.euro(rd.proposal.already) }}</dd>
+      <dt class="rf-total">Terug te betalen</dt><dd class="rf-total">{{ ov.euro(rd.proposal.total) }}</dd></dl>
+    <p><small>{{ rd.proposal.shipping_why }}</small></p>
+    {% for f in rd.refunds %}<p class="rf-refund-line"><span class="state-pill nvo-pill {{ 'ok' if f.status in ('bevestigd','handmatig_bevestigd') else ('test' if f.status == 'gesimuleerd' else ('bad' if f.status == 'mislukt' else 'warn')) }}">{{ ov.refund_statuses[f.status] }}</span> {{ ov.euro(f.amount_cents) }}</p>{% endfor %}
+    <p><small>Mollie: {{ 'ingesteld' if ov.mollie_key else 'Nog niet ingesteld' }} · Bank: Nog niet ingesteld · e-Boekhouden: Nog niet ingesteld</small></p>
+  </section>
+  <section class="panel rf-actions"><h3>{{ ic('clipboard') }}Acties</h3>
+    <a class="rf-btn rf-blauw" href="{{ url_for('control', section='bestellingen', id=rd.order.id) }}#detail">{{ ic('cart') }}Bestelling bekijken</a>
+    <a class="rf-btn rf-blauw" href="{{ url_for('control', section='bestellingen', id=rd.order.id) }}#detail">{{ ic('user') }}Klantgegevens bekijken</a>
+    <a class="rf-btn rf-paars" href="{{ url_for('control', section='retourinstellingen') }}">{{ ic('truck') }}Leverancier bekijken</a>
+    <a class="rf-btn rf-indigo" href="{{ url_for('control', section='track-trace', q=r.return_number if not rd.shipments else rd.shipments[0].tracking_number) }}">{{ ic('route') }}Track &amp; Trace bekijken</a>
+    {% if ov.can_manage %}
+    <details class="rf-more"><summary class="rf-btn rf-turquoise">{{ ic('mail') }}E-mail voorbereiden</summary>
+      <form method="post" action="{{ url_for('nv_orders.return_action', return_id=r.id, action='email') }}">{{ csrf() }}<input type="hidden" name="nonce" value="{{ ov.nonce }}">
+        <label>Template<select name="template">{% for k in ov.email_choices %}<option value="{{ k }}">{{ k|replace('_', ' ') }}</option>{% endfor %}</select></label>
+        <label>Extra tekst / instructies<textarea name="instructies" rows="3" maxlength="3000"></textarea></label>
+        <small>Klantmails: {{ 'worden verstuurd' if ov.settings.customer_emails_live == '1' else 'UIT – komt alleen in de wachtrij' }}{% if not ov.resend %} · Resend: Nog niet ingesteld{% endif %}</small>
+        <button type="submit" class="rf-btn rf-turquoise">In wachtrij zetten</button></form></details>
+    <details class="rf-more"><summary class="rf-btn rf-grijs">{{ ic('note') }}Interne notitie toevoegen</summary>
+      <form method="post" action="{{ url_for('nv_orders.return_action', return_id=r.id, action='notitie') }}">{{ csrf() }}<label>Notitie (niet zichtbaar voor de klant)<textarea name="note" rows="3" maxlength="500" required></textarea></label><button type="submit" class="rf-btn rf-grijs">Opslaan</button></form></details>
+    {% if not rd.facts.closed %}
+    <details class="rf-more"><summary class="rf-btn rf-oranje">{{ ic('help') }}Aanvullende informatie vragen</summary>
+      <form method="post" action="{{ url_for('nv_orders.return_action', return_id=r.id, action='info-vragen') }}">{{ csrf() }}<label>Wat wil je weten?<textarea name="vraag" rows="3" maxlength="2000" required minlength="10"></textarea></label><button type="submit" class="rf-btn rf-oranje">Vraag versturen</button></form></details>
+    <details class="rf-more"><summary class="rf-btn rf-rood">{{ ic('alert') }}Probleem melden</summary>
+      <form method="post" action="{{ url_for('nv_orders.return_action', return_id=r.id, action='probleem') }}">{{ csrf() }}<label>Omschrijving<textarea name="note" rows="2" maxlength="500" required></textarea></label><button type="submit" class="rf-btn rf-rood" data-confirm="Deze retour markeren als probleem?">Probleem vastleggen</button></form></details>
+    {% if rd.reject_grounds and rd.facts.reviewed and not rd.facts.refunded and not rd.facts.refund_open %}
+    <details class="rf-more"><summary class="rf-btn rf-rood">{{ ic('x') }}Retour afwijzen (gemotiveerd)</summary>
+      <form method="post" action="{{ url_for('nv_orders.return_action', return_id=r.id, action='afwijzen') }}">{{ csrf() }}
+        <label>Wettelijke grond<select name="grond" required>{% for k, v in rd.reject_grounds %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+        <label>Motivering aan de klant (min. 20 tekens)<textarea name="motivering" rows="3" minlength="20" maxlength="2000" required></textarea></label>
+        <label class="nvo-check"><input type="checkbox" name="bevestigd" value="1" required> Ik heb gecontroleerd dat afwijzen hier wettelijk is toegestaan</label>
+        <button type="submit" class="rf-btn rf-rood" data-confirm="Retour {{ r.return_number }} definitief afwijzen? De klant ontvangt de motivering.">Afwijzen</button></form></details>
+    {% elif not rd.facts.reviewed %}<button type="button" class="rf-btn rf-rood" disabled title="Eerst beoordelen">{{ ic('x') }}Retour afwijzen (gemotiveerd)</button>{% endif %}
+    {% endif %}
+    {% endif %}
+    {% if ov.can_refund %}<a class="rf-btn rf-groen" href="{{ url_for('control', section='terugbetalingen', q=r.return_number) }}">{{ ic('check') }}Terugbetaling bevestigen</a>{% endif %}
+    {% if ov.is_owner %}<a class="rf-btn rf-donkerblauw" href="{{ url_for('control', section='administratie', tab='transacties', q=r.return_number, modus=('test' if r.is_test else None)) }}">{{ ic('ledger') }}Administratie bekijken</a>{% endif %}
+  </section>
+  {% if ov.can_manage and not rd.facts.closed %}
+  <section class="panel"><details><summary><b>Alle handelingen</b></summary><div class="nvo-forms">
+    <form method="post" action="{{ url_for('nv_orders.shipment_add') }}" class="nv-admin-form">{{ csrf() }}<input type="hidden" name="return_id" value="{{ r.id }}"><input type="hidden" name="next" value="retourbeheer"><h3>Retourzending registreren</h3><p>Geldt als verzendbewijs.</p><label>Vervoerder<select name="carrier"><option value="">Automatisch</option>{% for k, c in ov.carriers.items() %}<option value="{{ k }}">{{ c[0] }}</option>{% endfor %}</select></label><label>Trackingnummer<input name="tracking_number" required maxlength="60"></label><button type="submit">Opslaan</button></form>
+    {% if not r.proof_received_at %}<form method="post" action="{{ url_for('nv_orders.return_action', return_id=r.id, action='verzendbewijs') }}" class="nv-admin-form">{{ csrf() }}<h3>Verzendbewijs ontvangen</h3><label>Toelichting<input name="note" maxlength="300"></label><button type="submit">Registreren</button></form>{% endif %}
+    <form method="post" action="{{ url_for('nv_orders.return_action', return_id=r.id, action='label') }}" class="nv-admin-form">{{ csrf() }}<h3>Retourlabel</h3><label>Link naar label<input type="url" name="label_url" placeholder="https://" value="{{ r.label_url }}" required></label><button type="submit">Label beschikbaar maken</button></form>
+    {% if r.forward_state in ('verzonden', 'handmatig', 'gesimuleerd') and not r.supplier_confirmed_at %}<form method="post" action="{{ url_for('nv_orders.return_action', return_id=r.id, action='bevestiging') }}" class="nv-admin-form">{{ csrf() }}<h3>Bevestiging leverancier</h3><label>RMA-nummer<input name="rma" maxlength="60" value="{{ r.supplier_rma }}"></label><button type="submit">Registreren</button></form>{% endif %}
+    {% if not r.collected_by_nuvemixa %}<form method="post" action="{{ url_for('nv_orders.return_action', return_id=r.id, action='ophalen') }}" class="nv-admin-form">{{ csrf() }}<h3>NUVEMIXA haalt op</h3><p>Dan vervalt de opschorting van de terugbetaling.</p><button type="submit" class="secondary" data-confirm="Registreren dat NUVEMIXA het product zelf ophaalt?">Ophalen registreren</button></form>{% endif %}
+  </div></details></section>{% endif %}
+</aside>
+{% endif %}
+</div>
+<script src="{{ url_for('static', filename='nv-returns-flow.js') }}?v={{ nv_static_version('nv-returns-flow.js') }}" defer></script>

@@ -168,14 +168,27 @@ def _view(db, section, args):
         refunds = defaultdict(list)
         for r in rows(db.execute("SELECT * FROM nv_refunds")):
             refunds[r["return_id"]].append(r)
+        import nv_returns_flow as flow
+        logs, ships = defaultdict(list), defaultdict(list)
+        for e in rows(db.execute("SELECT * FROM nv_return_status_log ORDER BY id")):
+            logs[e["return_id"]].append(e)
+        for sh in rows(db.execute("SELECT * FROM nv_shipments WHERE return_id IS NOT NULL")):
+            ships[sh["return_id"]].append(sh)
         items = rows(db.execute("SELECT * FROM nv_returns ORDER BY id DESC LIMIT 500"))
+        buckets = {k: 0 for k in flow.BUCKETS}
         for r in items:
             o = orders.get(r["order_id"], {})
             r.update(order_number=o.get("order_number", ""), legal=core.legal_view(r, o, warn, refunds[r["id"]]),
                      supplier=suppliers.get(r["supplier_slug"], r["supplier_slug"] or "Niet gekoppeld"))
             r["deadline_sort"] = str(r["legal"].get("effective") or "9999")
+            r["phases"], r["current"], r["facts"] = flow.phases(r, logs[r["id"]], refunds[r["id"]], ships[r["id"]])
+            r["bucket"] = flow.bucket(r, r["legal"], r["facts"])
+            buckets[r["bucket"]] += 1
+        view["buckets"], view["bucket_meta"] = buckets, flow.BUCKETS
         items = _filter(items, q, ("return_number", "order_number", "customer_name", "customer_email", "supplier", "status"))
-        if status_filter == "open":
+        if status_filter.startswith("kaart:"):
+            items = [r for r in items if r["bucket"] == status_filter[6:]]
+        elif status_filter == "open":
             items = [r for r in items if r["status"] in core.OPEN_STATUSES]
         elif status_filter in ("rood", "oranje"):
             items = [r for r in items if r["legal"]["level"] == status_filter and r["status"] in core.OPEN_STATUSES]
@@ -183,11 +196,21 @@ def _view(db, section, args):
             items = [r for r in items if r["status"] == status_filter]
         view["returns"] = _sort(items, sort, ("created_at", "status", "deadline_sort", "return_number"), "created_at")
         view["order_choices"] = list(orders.values())[:200]
+        if not detail_id.isdigit() and view["returns"]:
+            first_open = next((r for r in view["returns"] if r["status"] in core.OPEN_STATUSES), view["returns"][0])
+            detail_id = str(first_open["id"])
         if detail_id.isdigit():
             r = one(db.execute("SELECT * FROM nv_returns WHERE id = ?", (int(detail_id),)))
             if r:
-                view["return_detail"] = _return_detail(db, r, orders.get(r["order_id"]) or one(
+                detail = _return_detail(db, r, orders.get(r["order_id"]) or one(
                     db.execute("SELECT * FROM nv_orders WHERE id = ?", (r["order_id"],))), warn, suppliers)
+                detail["phases"], detail["current"], detail["facts"] = flow.phases(
+                    r, list(reversed(detail["log"])), detail["refunds"], detail["shipments"])
+                detail["current_phase"] = next((p for p in detail["phases"] if p["key"] == detail["current"]), None)
+                detail["reject_grounds"] = [(g, flow.REJECT_GROUNDS[g]) for g in flow.reject_grounds(r)]
+                detail["discount"] = int(detail["order"].get("discount_cents") or 0)
+                view["return_detail"] = detail
+        view["email_choices"] = EMAIL_CHOICES
     elif section == "terugbetalingen":
         returns = {r["id"]: r for r in rows(db.execute("SELECT * FROM nv_returns"))}
         refunds = defaultdict(list)
@@ -409,7 +432,20 @@ def _auto_forward(return_ids):
 
 
 RETURN_ACTIONS = ("status", "doorsturen", "handmatig-aangemeld", "bevestiging", "ontvangen", "verzendbewijs", "label",
-                  "instructies", "afronden", "probleem", "status-sync", "ophalen")
+                  "instructies", "afronden", "probleem", "status-sync", "ophalen", "beoordelen", "notitie", "info-vragen",
+                  "afwijzen", "email")
+# Acties die pas mogen nadat de retour is beoordeeld (fase 'controleren' afgerond).
+NEEDS_REVIEW = ("doorsturen", "handmatig-aangemeld", "bevestiging", "label", "instructies", "ontvangen", "verzendbewijs",
+                "status-sync", "afwijzen")
+EMAIL_CHOICES = ("retourinstructies", "retourlabel_beschikbaar", "aanvullende_informatie", "retour_ontvangen")
+
+
+def _flow(db, ret):
+    import nv_returns_flow as flow
+    log = rows(db.execute("SELECT * FROM nv_return_status_log WHERE return_id = ? ORDER BY id", (ret["id"],)))
+    refunds = rows(db.execute("SELECT * FROM nv_refunds WHERE return_id = ?", (ret["id"],)))
+    shipments = rows(db.execute("SELECT * FROM nv_shipments WHERE return_id = ?", (ret["id"],)))
+    return flow.phases(ret, log, refunds, shipments)
 
 
 @bp.post("/dashboard/retouren/<int:return_id>/<action>")
@@ -430,7 +466,55 @@ def return_action(return_id, action):
                     raise OrderError("Retour niet gevonden.")
                 order = one(db.execute("SELECT * FROM nv_orders WHERE id = ?", (ret["order_id"],)))
                 note = request.form.get("note", "").strip()[:500]
-                if action == "status":
+                phase_list, _current, facts = _flow(db, ret)
+                if action in NEEDS_REVIEW and not facts["reviewed"]:
+                    raise OrderError("Beoordeel eerst de retour (fase 2) voordat je deze stap uitvoert.")
+                if facts["closed"] and action not in ("notitie",):
+                    raise OrderError("Dit dossier is afgesloten; alleen een interne notitie is nog mogelijk.")
+                if action == "afronden" and not next(p for p in phase_list if p["key"] == "afgerond")["allowed"]:
+                    raise OrderError("Afsluiten kan pas na een bevestigde terugbetaling of een gemotiveerde afwijzing.")
+                if action == "beoordelen":
+                    if facts["reviewed"]:
+                        raise OrderError("Deze retour is al beoordeeld.")
+                    core.set_return_status(db, return_id, "In behandeling", "handmatig", who, note or "Retour beoordeeld en in behandeling genomen.")
+                    message = "Retour beoordeeld. Volgende stap: leverancier informeren."
+                elif action == "notitie":
+                    if len(note) < 3:
+                        raise OrderError("Schrijf een notitie.")
+                    core.log_status(db, return_id, ret["status"], ret["status"], "handmatig", who, "Interne notitie: " + note)
+                    message = "Interne notitie opgeslagen (niet zichtbaar voor de klant)."
+                elif action == "info-vragen":
+                    question = request.form.get("vraag", "").strip()[:2000]
+                    if len(question) < 10:
+                        raise OrderError("Beschrijf welke informatie je nodig hebt.")
+                    core.queue_email(db, "aanvullende_informatie", order, ret, {"instructies": question},
+                                     f"return:{return_id}:info:{hashlib.sha256(question.encode()).hexdigest()[:10]}")
+                    core.log_status(db, return_id, ret["status"], ret["status"], "handmatig", who, "Aanvullende informatie gevraagd aan klant.")
+                    message = "Vraag aan de klant in de e-mailwachtrij gezet."
+                elif action == "afwijzen":
+                    import nv_returns_flow as flow
+                    ground = request.form.get("grond", "")
+                    motivation = request.form.get("motivering", "").strip()[:2000]
+                    if ground not in flow.reject_grounds(ret):
+                        raise OrderError("Deze afwijzingsgrond is voor deze retour wettelijk niet toegestaan.")
+                    if facts["refunded"] or facts["refund_open"]:
+                        raise OrderError("Er is al een terugbetaling gestart; afwijzen is niet meer mogelijk.")
+                    if len(motivation) < 20 or request.form.get("bevestigd") != "1":
+                        raise OrderError("Geef een duidelijke motivering (minimaal 20 tekens) en bevestig de afwijzing.")
+                    reason = f"{flow.REJECT_GROUNDS[ground]}. {motivation}"
+                    core.set_return_status(db, return_id, "Afgewezen (gemotiveerd)", "handmatig", who, reason[:500])
+                    core.queue_email(db, "retour_afgewezen", order, ret, {"instructies": reason}, f"return:{return_id}:afgewezen")
+                    message = "Retour gemotiveerd afgewezen; bericht aan de klant in de wachtrij."
+                elif action == "email":
+                    key = request.form.get("template", "")
+                    if key not in EMAIL_CHOICES:
+                        raise OrderError("Kies een e-mailtemplate.")
+                    text = request.form.get("instructies", "").strip()[:3000]
+                    core.queue_email(db, key, order, ret, {"instructies": text, "labellink": ret["label_url"]},
+                                     f"return:{return_id}:mail:{key}:{request.form.get('nonce', '')[:20]}")
+                    core.log_status(db, return_id, ret["status"], ret["status"], "handmatig", who, f"E-mail '{key}' voorbereid.")
+                    message = "E-mail voorbereid en in de wachtrij gezet (verzending volgt de testfase-instellingen)."
+                elif action == "status":
                     core.set_return_status(db, return_id, request.form.get("status", ""), "handmatig", who, note or "Handmatig gewijzigd.")
                     message = "Status gewijzigd."
                 elif action == "handmatig-aangemeld":
