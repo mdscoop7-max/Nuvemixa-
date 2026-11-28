@@ -17,10 +17,10 @@
 
 <script nonce="{{ g.nv_nonce }}" type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":["/winkelwagen*","/afrekenen*","/account*","/admin*","/api/*","/dashboard*","/control*","/wishlist*","/*logout*"]}}]},"eagerness":"moderate"}],"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":["/winkelwagen*","/afrekenen*","/account*","/admin*","/api/*","/dashboard*","/control*","/wishlist*","/*logout*","/*\\?*"]}}]},"eagerness":"conservative"}]}</script>{% endraw %}
 <link rel="stylesheet" href="/static/nv-polish-20261122.css?v=20261122c">
-</head>
+<link rel="stylesheet" href="/static/nv-promotions.css?v=20261129-v2"></head>
 <body>
 {% include "_header.html" %}
-<main class="shell info-page">
+<main class="shell info-page">{% include '_promotion_strip.html' %}
 {% if request.args.get('status') in ['error', 'unavailable'] %}<div class="tm-contact-alert" role="alert">Het contactformulier kon het bericht niet afleveren. Je bericht is niet verzonden. Probeer het later opnieuw.</div>{% elif request.args.get('status') == 'sent' %}<div class="tm-contact-alert tm-contact-success" role="status">Je bericht is verzonden.</div>{% endif %}
   <a class="back-link" href="/">← Terug naar NUVEMIXA</a>
   <article class="info-card contact-page-card">

@@ -17,11 +17,11 @@
 
 <script nonce="{{ g.nv_nonce }}" type="speculationrules">{"prefetch":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":["/winkelwagen*","/afrekenen*","/account*","/admin*","/api/*","/dashboard*","/control*","/wishlist*","/*logout*"]}}]},"eagerness":"moderate"}],"prerender":[{"where":{"and":[{"href_matches":"/*"},{"not":{"href_matches":["/winkelwagen*","/afrekenen*","/account*","/admin*","/api/*","/dashboard*","/control*","/wishlist*","/*logout*","/*\\?*"]}}]},"eagerness":"conservative"}]}</script>{% endraw %}
 <link rel="stylesheet" href="/static/nv-polish-20261122.css?v=20261122c">
-</head>
+<link rel="stylesheet" href="/static/nv-promotions.css?v=20261129-v2"></head>
 
 <body>
 
-    <main class="products-page">
+    <main class="products-page">{% include '_promotion_strip.html' %}
 
         <div class="products-header">
             <h1>{{ category }}</h1>

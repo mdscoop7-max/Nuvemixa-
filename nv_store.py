@@ -228,14 +228,22 @@ def quotation(lines,country,coupon='',customer_id=None,conn=None,at=None):
     at=now() if at is None else at
     shipping=setting('shipping',{'NL':None,'BE':None},conn)
     if country not in shipping:raise ValueError('unsupported_country')
+    # Quote from the regular unit amount and itemize the one best discount.
+    # This also revalidates a rule that expires between product rendering and checkout.
+    lines = [dict(p, unit_cents=int(p.get('promotion_regular_cents',p['unit_cents'])),
+                  promotion_existing_cents=int(p.get('promotion_existing_cents',p['unit_cents'])))
+             if p.get('promotion_rules') else dict(p) for p in lines]
     subtotal=sum(int(p['unit_cents'])*int(p['qty']) for p in lines)
+    from datetime import datetime, timezone
+    import nv_promotions
+    promotion_cuts = [nv_promotions.line_discount(p, datetime.fromtimestamp(at, timezone.utc)) for p in lines]
     discount=0;coupon_hash=None;eligible=[]
     if coupon:
         coupon_hash=digest(coupon.strip());row=conn.execute('SELECT * FROM nv_coupons WHERE hash=?',(coupon_hash,)).fetchone()
         if not row or row['customer_id']!=customer_id or row['state']!='available' or row['expires']<=at:raise ValueError('invalid_coupon')
         cr=conn.execute('SELECT data FROM nv_campaigns WHERE id=?',(row['campaign_id'],)).fetchone();cam=json.loads(cr[0])
         if not active(cam,at) or subtotal<int(cam.get('minimum_cents',0)):raise ValueError('invalid_coupon')
-        eligible=[i for i,p in enumerate(lines) if str(p['product_id']) not in cam.get('excluded_products',[]) and p.get('category') not in cam.get('excluded_categories',[]) and (not p.get('on_offer') or cam.get('include_offers') is True)]
+        eligible=[i for i,p in enumerate(lines) if not p.get('promotion_rules') and str(p['product_id']) not in cam.get('excluded_products',[]) and p.get('category') not in cam.get('excluded_categories',[]) and (not p.get('on_offer') or cam.get('include_offers') is True)]
         eligible_total=sum(lines[i]['unit_cents']*lines[i]['qty'] for i in eligible)
         discount=int((Decimal(eligible_total)*int(cam['percent'])/100).quantize(Decimal('1'),rounding=ROUND_HALF_UP))
         discount=min(discount,int(cam.get('maximum_discount_cents') or discount))
@@ -245,6 +253,7 @@ def quotation(lines,country,coupon='',customer_id=None,conn=None,at=None):
     for i,p in enumerate(lines):
         gross=p['unit_cents']*p['qty'];cut=0
         if i in eligible:cut=cuts[i]
+        cut=max(cut,promotion_cuts[i])
         netgross=gross-cut;vat=int((Decimal(netgross)*int(p.get('vat_bps',2100))/(10000+int(p.get('vat_bps',2100)))).quantize(Decimal('1'),rounding=ROUND_HALF_UP))
         snapshot={k:v for k,v in p.items() if k!='price'}
         allocated.append(dict(snapshot,gross_cents=gross,discount_cents=cut,total_cents=netgross,vat_cents=vat))
@@ -275,8 +284,10 @@ def quotation(lines,country,coupon='',customer_id=None,conn=None,at=None):
         groups[rate]['vat_cents']+=tax
         groups[rate]['net_cents']=groups[rate]['goods_cents']+part-groups[rate]['vat_cents']
     vat=sum(p['vat_cents'] for p in allocated)+shipping_vat
+    coupon_discount=discount
+    discount=sum(p['discount_cents'] for p in allocated)
     total=subtotal-discount+fee
-    return {'subtotal_cents':subtotal,'discount_cents':discount,'after_discount_cents':subtotal-discount,
+    return {'promotion_discount_cents':sum(promotion_cuts),'coupon_discount_cents':coupon_discount,'subtotal_cents':subtotal,'discount_cents':discount,'after_discount_cents':subtotal-discount,
             'shipping_cents':fee,'shipping_known':not simulation,'shipping_vat_cents':shipping_vat,
             'vat_cents':vat,'net_cents':total-vat,'vat_breakdown':[groups[r] for r in rates],
             'total_cents':total,'coupon_hash':coupon_hash,'coupon_code':coupon.strip() if coupon_hash else '',

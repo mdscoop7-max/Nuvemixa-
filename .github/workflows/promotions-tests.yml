@@ -1,0 +1,23 @@
+name: Aanbiedingen en sponsorbeheer
+on:
+  pull_request:
+    branches: [nuvemixa-webshop-20261123]
+  push:
+    branches: [nuvemixa-webshop-20261123]
+permissions:
+  contents: read
+jobs:
+  storefront:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      NUVEMIXA_STORE_DB: /tmp/nuvemixa-ci-promotions/commerce.sqlite3
+      NUVEMIXA_ADMIN_DB: /tmp/nuvemixa-ci-promotions/admin.sqlite3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt pytest
+      - run: python -m compileall -q app.py nv_promotions.py nv_storefront_promotions.py nv_store.py nv_platform.py
+      - run: python -m pytest -q tests
