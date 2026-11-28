@@ -33,6 +33,7 @@ def public_catalog():
             if key in priced
         }
 
+        item["regular_price"] = product.get("price")
         item["id"] = str(product.get("id") or (category + ":" + slug))
         item["category_slug"] = category
         item["slug"] = slug
