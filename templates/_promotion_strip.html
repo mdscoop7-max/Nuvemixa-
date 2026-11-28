@@ -1,3 +1,4 @@
+{% if promotion_offers or promotion_sponsors %}
 <section class="nv-promotions" aria-label="Aanbiedingen en digitale diensten">
 {% if promotion_offers %}<div class="nv-offers">
 {% for row in promotion_offers|sort(attribute='position') %}<a data-promotion-id="{{ row.id }}" class="nv-deal nv-deal-{{ row.id }}" href="{{ row.link }}" style="--promo-bg:{{ row.background }};--promo-color:{{ row.color }}">
@@ -9,3 +10,5 @@
 {% for row in promotion_sponsors|sort(attribute='position') %}<a data-promotion-id="{{ row.id }}" class="nv-sponsor nv-sponsor-{{ row.id }}" href="{{ row.link or '#' }}" target="_blank" rel="sponsored noopener noreferrer" style="--promo-bg:{{ row.background }};--promo-color:{{ row.color }}">
 {% if row.image %}<img class="nv-sponsor-scene" src="{{ row.image }}" alt="" loading="lazy">{% endif %}<span class="nv-sponsor-copy">{% if row.logo %}<img class="nv-sponsor-logo" src="{{ row.logo }}" alt="{{ row.name }}">{% else %}<strong>{{ row.name }}</strong>{% endif %}<span>{{ row.description }}</span><b>{{ row.offer_text }}</b></span><span class="nv-sponsor-arrow" aria-hidden="true">›</span></a>{% endfor %}</div>{% endif %}
 </section>
+
+{% endif %}
