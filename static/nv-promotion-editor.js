@@ -31,6 +31,12 @@
         img.src = url;
       }
     });
+    document.querySelectorAll('.pm-preview .nv-offers,.pm-preview .nv-sponsor-strip').forEach(strip => {
+      [...strip.querySelectorAll('[data-promotion-id]')].sort((a,b) => {
+        const pos = el => Number(form.elements.namedItem(`r${el.dataset.promotionId}_position`)?.value || 0);
+        return pos(a)-pos(b);
+      }).forEach(banner=>strip.appendChild(banner));
+    });
   }
   form.addEventListener('input', event => {
     const card = event.target.closest('[data-promotion-editor]');
