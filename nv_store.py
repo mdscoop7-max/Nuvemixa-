@@ -228,6 +228,11 @@ def quotation(lines,country,coupon='',customer_id=None,conn=None,at=None):
     at=now() if at is None else at
     shipping=setting('shipping',{'NL':None,'BE':None},conn)
     if country not in shipping:raise ValueError('unsupported_country')
+    # Quote from the regular unit amount and itemize the one best discount.
+    # This also revalidates a rule that expires between product rendering and checkout.
+    lines = [dict(p, unit_cents=int(p.get('promotion_regular_cents',p['unit_cents'])),
+                  promotion_existing_cents=int(p.get('promotion_existing_cents',p['unit_cents'])))
+             if p.get('promotion_rules') else dict(p) for p in lines]
     subtotal=sum(int(p['unit_cents'])*int(p['qty']) for p in lines)
     from datetime import datetime, timezone
     import nv_promotions

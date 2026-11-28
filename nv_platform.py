@@ -83,7 +83,7 @@ def register(mod):
         rows=original_cart()
         for p in rows:
             source=mod.find_product(p['id'])
-            p.update(promotion_regular_cents=source.get('promotion_regular_cents',source['price_cents']),promotion_rules=source.get('promotion_rules',[]),promotion_label=source.get('promotion_label',''),
+            p.update(promotion_existing_cents=source.get('promotion_existing_cents',source['price_cents']),promotion_regular_cents=source.get('promotion_regular_cents',source['price_cents']),promotion_rules=source.get('promotion_rules',[]),promotion_label=source.get('promotion_label',''),
                      price=store.money(source['price_cents']),unit_cents=source['price_cents'],product_id=str(source['id']),demo=source['demo'],vat_bps=source['vat_bps'],category=source['category_slug'],product_url=source['product_url'],on_offer=bool(source.get('old_price') or source.get('promotion_rules')),stock_status=source['stock_status'])
         return rows
     mod.cart_items=cart_items

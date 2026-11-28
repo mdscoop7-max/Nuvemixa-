@@ -36,7 +36,7 @@ def test_best_discount_does_not_stack_existing_price_or_rules(isolated):
     rows=[line(**{k:v for k,v in p.items() if k not in {'price'}},unit_cents=6000,qty=2)]
     # 1+1 at the regular 100 beats 2 x 60; it does not halve 2 x 60 again.
     quote=store.quotation(rows,'NL')
-    assert quote['total_cents']==10000 and quote['discount_cents']==2000
+    assert quote['total_cents']==10000 and quote['discount_cents']==10000
 
 
 def test_shop_cart_checkout_and_banners_share_server_rules(isolated,monkeypatch):
