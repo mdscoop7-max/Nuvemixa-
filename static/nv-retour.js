@@ -8,6 +8,14 @@
   var orderMsg = document.getElementById('nvr-order-e'), lastKey = '';
   function setQty() {
     var opt = product.options[product.selectedIndex], max = opt ? parseInt(opt.getAttribute('data-max') || '1', 10) : 1;
+    var preview = form.querySelector('[data-product-preview]');
+    if (preview) {
+      var image = preview.querySelector('[data-product-image]'), sku = preview.querySelector('[data-product-sku]');
+      var src = opt ? opt.getAttribute('data-image') || '' : '';
+      image.hidden = !src; if (src) image.src = src; else image.removeAttribute('src');
+      sku.textContent = opt && opt.value ? 'SKU: ' + (opt.getAttribute('data-sku') || 'Niet beschikbaar') : '';
+      preview.hidden = !(opt && opt.value);
+    }
     qtyWrap.hidden = !(max > 1);
     var current = parseInt(qty.value || '1', 10);
     qty.innerHTML = '';
@@ -29,14 +37,14 @@
         if (!res.ok) { orderMsg.textContent = res.error || 'Bestelling niet gevonden.'; order.setAttribute('aria-invalid', 'true'); lastKey = ''; setQty(); return; }
         order.removeAttribute('aria-invalid');
         orderMsg.textContent = '';
-        res.lines.forEach(function (l) { var o = document.createElement('option'); o.value = l.id; o.textContent = l.name; o.setAttribute('data-max', l.available); if (String(l.id) === keep) o.selected = true; product.appendChild(o); });
+        res.lines.forEach(function (l) { var o = document.createElement('option'); o.value = l.id; o.textContent = l.name; o.setAttribute('data-max', l.available); o.setAttribute('data-sku', l.sku || ''); o.setAttribute('data-image', l.image || ''); if (String(l.id) === keep) o.selected = true; product.appendChild(o); });
         if (res.lines.length === 1) product.selectedIndex = 1;
         setQty();
       })
       .catch(function () { orderMsg.textContent = ''; lastKey = ''; });
   }
   email.addEventListener('change', load); order.addEventListener('change', load); order.addEventListener('blur', load);
-  product.addEventListener('change', setQty);
+  product.addEventListener('change', setQty); setQty();
   if (email.value && order.value && product.length <= 1) load();
 
   var drop = form.querySelector('[data-drop]'), input = document.getElementById('nvr-photos'), list = form.querySelector('[data-files]');

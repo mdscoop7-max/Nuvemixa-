@@ -364,8 +364,7 @@ SECTIONS = ("bestellingen", "verzendingen", "track-trace", "retourbeheer", "teru
 
 def test_all_new_dashboard_sections_render(administrator):  # noqa: F811
     page = administrator.get("/dashboard?section=bestellingen").get_data(as_text=True)
-    for label in ("Alle bestellingen", "Verzendingen", "Track &amp; Trace", "Retourbeheer", "Terugbetalingen",
-                  "Leverancierskoppelingen", "Verzendinstellingen", "Retourinstellingen"):
+    for label in ("Alle bestellingen", "Verzendingen", "Track &amp; Trace", "Retourbeheer", "Terugbetalingen"):
         assert label in page
     assert page.count(">Retourbeheer<") >= 1 and "Retouren</a>" not in page   # geen apart retourmenu
     administrator.post("/dashboard/bestellingen/test-bestelling", data={"_csrf_token": CSRF_TOKEN, "multi": "1"})

@@ -66,8 +66,20 @@ def _order_from_token(db, token):
 def _returnable(db, order):
     lines = core.order_lines(db, order["id"])
     already = core.returned_quantities(db, order["id"])
-    return [{"id": l["id"], "name": l["name"], "qty": l["qty"], "available": max(0, l["qty"] - already.get(l["id"], 0))}
-            for l in lines]
+    from nv_webshop_sync import metadata
+    snapshot = metadata(db, order["order_number"]) if order["source"] == "webshop" else None
+    media = {(l.get("product_id"), l.get("sku")): l for l in (snapshot or {}).get("lines", [])}
+    result = []
+    from urllib.parse import urlsplit
+    for line in lines:
+        source = media.get((line["product_id"], line["sku"]), {})
+        image = str(source.get("image") or "")
+        parsed = urlsplit(image)
+        if not (image.startswith("/static/") or (parsed.scheme == "https" and parsed.hostname == "nuvemixa.alwaysdata.net")):
+            image = ""
+        result.append({"id": line["id"], "name": line["name"], "sku": line["sku"], "image": image,
+                       "qty": line["qty"], "available": max(0, line["qty"] - already.get(line["id"], 0))})
+    return result
 
 
 def verify(order_number, email):

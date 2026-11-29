@@ -76,6 +76,15 @@ def api(action):
     if _limited(client, action):
         return jsonify(ok=False, error="Te veel pogingen. Probeer het over 15 minuten opnieuw."), 429
     try:
+        if action == "order-sync":
+            import nv_webshop_sync
+            return jsonify(nv_webshop_sync.ingest(data))
+        if action == "withdrawal-sync":
+            import nv_webshop_sync
+            return jsonify(nv_webshop_sync.withdrawal(data))
+        if action == "refund-status":
+            import nv_webshop_sync
+            return jsonify(nv_webshop_sync.refunds(data))
         if action == "verify":
             return jsonify(public.verify(data.get("order_number", ""), data.get("email", "")))
         if action == "create":

@@ -56,16 +56,14 @@ def test_all_menu_sections_and_single_home(administrator):
         assert administrator.get(f"/dashboard?section={section}").status_code == 200, section
     home = administrator.get("/dashboard?section=dashboard").get_data(as_text=True)
     assert home.count('aria-label="NUVEMIXA hoofdscherm"') == 1 and "nv26-home" not in home
-    for label in ("Producten", "Productonderzoek", "Niches", "Leveranciers", "WooCommerce", "Bestellingen", "Klantberichten", "Administratie", "Productpublicatie"):
+    for label in ("Producten", "Onderzoek", "Leveranciers", "WooCommerce", "Bestellingen", "Integraties", "Financiën"):
         assert label in home
-    assert re.search(r"€\s?\d[\d.,]*\s*</strong><small>Geen verkoopcijfer", home)
-    menu = home[home.index('id="tmAdminNavigation"'):]
-    for section in MENU:
-        if section == "talen":   # bewust uit het menu verborgen; pagina en taalbestanden blijven bestaan
-            assert "section=talen" not in menu
-            continue
-        assert f"section={section}" in menu, section
-
+    assert "Geen financiële brongegevens" in home or "Geregistreerde boekingen" in home
+    assert home.count('class="nv-main-link') == 8
+    research = administrator.get("/dashboard?section=onderzoek").get_data(as_text=True)
+    assert "Viral Product Finder" in research
+    settings = administrator.get("/dashboard?section=instellingen").get_data(as_text=True)
+    assert "section=talen" in settings
 
 def test_languages_page_lists_real_shop_languages(administrator):
     import nv_talen

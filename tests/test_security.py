@@ -117,7 +117,7 @@ def test_dashboard_checks_primary_2fa_once_per_request(monkeypatch):
 
     first = client.get("/dashboard")
     assert first.status_code == 200
-    assert b"Viral Product Finder" in first.data
+    assert b'aria-label="Hoofdnavigatie"' in first.data
     assert check.call_count == 1
 
     blocked = client.get("/dashboard")

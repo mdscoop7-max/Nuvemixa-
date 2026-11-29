@@ -137,6 +137,16 @@ def _view(db, section, args):
             o["lines"], o["shipments"], o["returns"] = lines[o["id"]], ship[o["id"]], rets[o["id"]]
             o["suppliers"] = sorted({l["supplier_slug"] or "—" for l in lines[o["id"]]})
         items = _filter(items, q, ("order_number", "customer_name", "customer_email", "status", "source"))
+        view["order_filters"] = [("nieuw","Nieuwe bestellingen"),("betaald","Betaald"),("behandeling","In behandeling"),
+            ("leverancier","Bij leverancier"),("verzonden","Verzonden"),("geleverd","Geleverd"),("retour","Retour aangevraagd"),("geannuleerd","Geannuleerd")]
+        aliases = {"nieuw": {"Ontvangen", "pending", "Nieuw"}, "betaald": {"Betaald", "paid"},
+            "behandeling": {"In behandeling", "processing"}, "leverancier": {"Bij leverancier"},
+            "verzonden": {"Verzonden", "fulfilled"}, "geleverd": {"Afgeleverd", "Geleverd", "completed"},
+            "geannuleerd": {"Geannuleerd", "cancelled", "failed", "expired"}}
+        if status_filter == "retour":
+            items = [o for o in items if o["returns"]]
+        elif status_filter in aliases:
+            items = [o for o in items if o["status"] in aliases[status_filter]]
         view["orders"] = _sort(items, sort, ("ordered_at", "order_number", "total_cents", "status"), "ordered_at")
         view["sources"] = _order_sources()
         if detail_id.isdigit() and int(detail_id) in orders:
@@ -259,7 +269,7 @@ def _order_sources():
     from nv_woo_bridge import read_configuration_present
     return [
         {"name": "NUVEMIXA-webshop (Alwaysdata)", "state": "Simulatiecheckout",
-         "detail": "De huidige webshop plaatst geen echte bestellingen (simulatie). Na livegang van de checkout schrijft de webshop orders rechtstreeks in dit register."},
+         "detail": "Eigen checkout in simulatie. De nieuwe testkoppeling gebruikt ondertekende berichten en een permanente wachtrij; installatie en activering op Alwaysdata staan nog open."},
         {"name": "WooCommerce", "state": "Ingesteld (alleen-lezen import)" if read_configuration_present() else "Niet ingesteld",
          "detail": "Alleen gebruiken als WooCommerce werkelijk de orderbron wordt. Import is handmatig en alleen-lezen."},
         {"name": "Mollie (betalingen)", "state": "Sleutel aanwezig" if os.getenv("MOLLIE_API_KEY") else "Niet ingesteld",

@@ -168,6 +168,10 @@ def post_order(db, order, lines=None):
     if paid and paid["state"] == "ontvangen" and state != "geannuleerd":
         state = "ontvangen"   # betaling al door Mollie/bank bevestigd: niet terugzetten
     products = sum(int(l["unit_price_cents"]) * int(l["qty"]) for l in lines)
+    from nv_webshop_sync import metadata
+    snapshot = metadata(db, order["order_number"]) if order["source"] == "webshop" else None
+    if snapshot:
+        products = snapshot["subtotal_cents"]
     rate, scheme = vat_for_sale(db, order["country"] or "NL", products + int(order["shipping_cents"]), order["is_test"], day=order["ordered_at"])
     common = dict(country=order["country"] or "NL", vat_scheme=scheme, vat_rate_bps=rate, order_ref=order["order_number"],
                   payment_ref=order["payment_reference"], counterparty=order["customer_name"])
@@ -176,7 +180,7 @@ def post_order(db, order, lines=None):
     if int(order["shipping_cents"]):
         post(db, f"order:{order['id']}:verzend", "verzend_inkomsten", state, order["shipping_cents"], order["ordered_at"],
              "bestellingen", order["is_test"], description=f"Verzendkosten bestelling {order['order_number']}", **common)
-    discount = int(order.get("discount_cents") or 0) if hasattr(order, "get") else 0
+    discount = snapshot["discount_cents"] if snapshot else (int(order.get("discount_cents") or 0) if hasattr(order, "get") else 0)
     if discount:
         post(db, f"order:{order['id']}:korting", "korting", state, discount, order["ordered_at"], "bestellingen",
              order["is_test"], description=f"Korting bestelling {order['order_number']}", **common)
