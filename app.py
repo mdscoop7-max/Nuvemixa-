@@ -383,6 +383,9 @@ def csrf_token():
 
 @app.before_request
 def verify_form_csrf():
+    if request.endpoint in ("nv_return_pages.return_form", "nv_return_pages.track_proof"):
+        request.max_content_length = 34 * 1024 * 1024
+        request.max_form_memory_size = 512 * 1024
     if request.method not in ("POST", "PUT", "PATCH", "DELETE"):
         return
     # Read-only JSON assistant handles Origin separately.
@@ -1582,6 +1585,13 @@ register_presentation(app)
 
 from nv_storefront_promotions import register as register_promotions
 register_promotions(app)
+
+# Staged integration: keep disabled until separately approved for Alwaysdata.
+app.config["NUVEMIXA_RETURN_PAGES"] = os.getenv("NUVEMIXA_RETURN_PAGES", "") == "1"
+if app.config["NUVEMIXA_RETURN_PAGES"]:
+    import nv_return_pages
+    app.register_blueprint(nv_return_pages.bp)
+    app.extensions["nuvemixa_current_customer"] = _current_customer
 
 if __name__ == '__main__':
     app.run(host='127.0.0.1', debug=False)

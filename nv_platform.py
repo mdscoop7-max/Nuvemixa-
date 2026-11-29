@@ -68,7 +68,7 @@ def register(mod):
         p.update(demo=not real,price_cents=store.cents(p['price']),vat_bps=2100,published=real)
         if real:
             unit,ref=store.price(data)
-            p.update(name=data['name_nl'],en_name=data['name_en'],description=data['description_nl'],en_description=data['description_en'],short_description=data['description_nl'][:180],en_short_description=data['description_en'][:180],price_cents=unit,price=store.money(unit),old_price=store.money(ref) if ref else None,on_offer=bool(ref),stock_status='in_stock' if data['stock']>0 else 'out_of_stock',stock_quantity=data['stock'],image=data['image'],images=[data['image']],brand=data['brand'],specifications=data['specifications'],delivery_time=tr(data['delivery_nl'],data['delivery_en']),vat_bps=data['vat_bps'],sku=data['sku'],variants=data.get('variants',[]),safety=data['safety'])
+            p.update(name=data['name_nl'],en_name=data['name_en'],description=data['description_nl'],en_description=data['description_en'],short_description=data['description_nl'][:180],en_short_description=data['description_en'][:180],price_cents=unit,price=store.money(unit),old_price=store.money(ref) if ref else None,on_offer=bool(ref),stock_status='in_stock' if data['stock']>0 else 'out_of_stock',stock_quantity=data['stock'],image=data['image'],images=[data['image']],brand=data['brand'],specifications=data['specifications'],delivery_time=tr(data['delivery_nl'],data['delivery_en']),vat_bps=data['vat_bps'],sku=data['sku'],variants=data.get('variants',[]),safety=data['safety'],supplier_id=data.get('supplier_id',''))
         import nv_promotions
         import nv_storefront_promotions
         p = nv_promotions.price_product(p, nv_storefront_promotions.settings()['offers'])
@@ -83,7 +83,7 @@ def register(mod):
         rows=original_cart()
         for p in rows:
             source=mod.find_product(p['id'])
-            p.update(promotion_existing_cents=source.get('promotion_existing_cents',source['price_cents']),promotion_regular_cents=source.get('promotion_regular_cents',source['price_cents']),promotion_rules=source.get('promotion_rules',[]),promotion_label=source.get('promotion_label',''),
+            p.update(sku=source.get('sku',''),image=source.get('image',''),supplier_id=source.get('supplier_id',''),promotion_existing_cents=source.get('promotion_existing_cents',source['price_cents']),promotion_regular_cents=source.get('promotion_regular_cents',source['price_cents']),promotion_rules=source.get('promotion_rules',[]),promotion_label=source.get('promotion_label',''),
                      price=store.money(source['price_cents']),unit_cents=source['price_cents'],product_id=str(source['id']),demo=source['demo'],vat_bps=source['vat_bps'],category=source['category_slug'],product_url=source['product_url'],on_offer=bool(source.get('old_price') or source.get('promotion_rules')),stock_status=source['stock_status'])
         return rows
     mod.cart_items=cart_items
