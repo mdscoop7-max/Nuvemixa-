@@ -5,8 +5,7 @@
 {% for category, message in get_flashed_messages(with_categories=true) %}<p class="notice nvo-flash nvo-{{ category }}" role="{{ 'status' if category == 'success' else 'alert' }}">{{ message }}</p>{% endfor %}
 {% macro csrf() %}<input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">{% endmacro %}
 {% macro pill(text, kind='') %}<span class="state-pill nvo-pill {{ kind }}">{{ text }}</span>{% endmacro %}
-<header class="nvo-head">
-  <nav class="nvo-tabs" aria-label="Leveranciers">{% for key, label in [('leveranciers','Alle leveranciers'),('leverancierskoppelingen','Leverancierskoppelingen'),('verzendinstellingen','Verzendinstellingen'),('retourinstellingen','Retourinstellingen')] %}<a href="{{ url_for('control', section=key) }}"{% if ov.section == key %} aria-current="page" class="active"{% endif %}>{{ label }}</a>{% endfor %}</nav></header>
+
 {% if ov.error %}<section class="panel"><p class="notice" role="alert">{{ ov.error }}</p></section>{% else %}
 
 {% if ov.section == 'leverancierskoppelingen' %}

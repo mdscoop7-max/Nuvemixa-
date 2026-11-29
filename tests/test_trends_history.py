@@ -107,12 +107,13 @@ def test_trend_routes_and_cache_per_period(administrator, monkeypatch):
 
 def test_menu_has_the_six_research_items(administrator):
     html = administrator.get("/dashboard?section=trends").get_data(as_text=True)
-    menu = html.split(">Onderzoek<")[1].split(">Vindbaarheid<")[0]
+    menu = html.split('aria-label="Onderzoek onderdelen"')[1].split("</nav>")[0]
     order = ["Productonderzoek", "Internationaal marktonderzoek", "Partners zoeken", "Onderzoeksplatforms &amp; trends",
-             "Kandidaten &amp; concepten", "Viral Product Finder"]
+             "Kandidaten en concepten", "Viral Product Finder"]
     positions = [menu.index(name) for name in order]
     assert positions == sorted(positions) and "Rapportages" not in menu and "margecalculator" not in menu
-    assert "Prijs- en margecalculator" in html and "Rapportages" in html            # verplaatst, niet verwijderd
+    finance = administrator.get("/dashboard?section=calculator").get_data(as_text=True)
+    assert "Prijs- en margecalculator" in finance and "Financiële rapportages" in finance  # verplaatst, niet verwijderd
 
 
 def test_search_history_is_per_user_deduplicated_and_permanent(administrator):

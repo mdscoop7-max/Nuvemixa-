@@ -196,7 +196,7 @@ def return_products():
         return jsonify(ok=False, error=UNAVAILABLE), 503
     if not checked.get("ok"):
         return jsonify(ok=False, error=checked.get("error") or "Bestelling niet gevonden."), 404
-    lines = [{"id": l["id"], "name": l["name"], "available": l["available"]} for l in checked["lines"] if l["available"] > 0]
+    lines = [{k: l.get(k, "") for k in ("id", "name", "available", "sku", "image")} for l in checked["lines"] if l["available"] > 0]
     if not lines:
         return jsonify(ok=False, error="Alle producten van deze bestelling zijn al aangemeld voor retour."), 409
     return jsonify(ok=True, lines=lines, withdrawal_open=checked.get("withdrawal_open", True))

@@ -797,7 +797,7 @@ def retire_legacy_public_storefront():
     if request.method not in ("GET", "HEAD"):
         abort(410)
     # Do not forward legacy checkout data, query parameters or incompatible slugs.
-    return redirect("https://nuvemixa.onrender.com/", code=302)
+    return redirect("https://nuvemixa.alwaysdata.net/", code=302)
 
 
 @app.before_request
@@ -1310,6 +1310,8 @@ app.register_blueprint(nv_orders_web.bp)
 app.register_blueprint(nv_orders_api.bp)
 import nv_finance_web  # noqa: E402  (Beheer → Administratie: centrale financiële administratie)
 app.register_blueprint(nv_finance_web.bp)
+import nv_business, nv_business_web  # shared navigation; existing records and authorization
+app.register_blueprint(nv_business_web.bp)
 # Retourformulier/volgen draaien in de webshop. Op het dashboard alleen lokaal of als expliciet aangezet.
 if os.getenv("NUVEMIXA_RETURN_PAGES", "") == "1":
     app.register_blueprint(nv_return_pages.bp)
@@ -2365,6 +2367,8 @@ def control():
 
     }
 
+    section_names.update({"integraties": "Integraties & koppelingen", "bedrijfsprofiel": "Bedrijfsprofiel",
+                          "beveiliging": "Beveiliging", "webshopbeheer": "Webshopbeheer", "beoordelingen": "Klantbeoordelingen"})
     section = request.args.get("section", "dashboard").strip().lower()
 
     if section not in section_names:
@@ -2637,6 +2641,11 @@ def control():
         search=search,
 
         section_names=section_names,
+        business_nav=nv_business.navigation(section, request.args, is_admin),
+        business_shop_url=nv_business.SHOP_URL,
+        business_brand=nv_business.branding(),
+        business_overview=nv_business.overview() if section == "dashboard" and is_admin else None,
+        business_integrations=nv_business.integrations(woo_connection_status()) if section in ("dashboard", "integraties", "marketing") and is_admin else [],
 
         section_descriptions=section_descriptions,
 

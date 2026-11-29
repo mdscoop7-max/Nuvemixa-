@@ -17,9 +17,7 @@
 </form>{% endmacro %}
 {% macro csrf() %}<input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">{% endmacro %}
 
-<header class="nvo-head">
-  <nav class="nvo-tabs" aria-label="Bestellingen">{% for key, label in [('bestellingen','Alle bestellingen'),('verzendingen','Verzendingen'),('track-trace','Track & Trace'),('retourbeheer','Retourbeheer'),('terugbetalingen','Terugbetalingen')] %}<a href="{{ url_for('control', section=key) }}"{% if ov.section == key %} aria-current="page" class="active"{% endif %}>{{ label }}</a>{% endfor %}</nav>
-</header>
+
 <div class="nvo-modes">
   {{ pill('Opslag: ' ~ ('Neon PostgreSQL (permanent)' if ov.backend == 'postgres' else 'lokale testdatabase'), 'ok' if ov.backend == 'postgres' else 'warn') }}
   {{ pill('Klantmails: ' ~ ('AAN' if ov.settings.customer_emails_live == '1' else 'UIT (testfase)'), 'ok' if ov.settings.customer_emails_live == '1' else 'warn') }}
@@ -75,7 +73,7 @@
   </div>{% endif %}
 </section>{% endif %}
 <section class="panel">
-  {{ search('Zoek op bestelnummer, klant, status of bron…') }}
+  {{ search('Zoek op bestelnummer, klant, status of bron…', ov.order_filters) }}
   <div class="admin-table-wrap"><table class="admin-table nvo-table"><thead><tr><th>Bestelling</th><th>Datum</th><th>Klant</th><th>Leverancier(s)</th><th>Totaal</th><th>Status</th><th>Pakketten</th><th>Retouren</th></tr></thead><tbody>
   {% for o in ov.orders %}<tr><td data-label="Bestelling"><a href="{{ url_for('control', section='bestellingen', id=o.id) }}#detail"><strong>{{ o.order_number }}</strong></a> {% if o.is_test %}{{ pill('TEST','test') }}{% endif %}<br><small>{{ o.source }}</small></td><td data-label="Datum">{{ o.ordered_at[:10] }}</td><td data-label="Klant">{{ o.customer_name }}<br><small>{{ ov.mask(o.customer_email) }}</small></td><td data-label="Leverancier(s)">{{ o.suppliers|join(', ') }}</td><td data-label="Totaal">{{ ov.euro(o.total_cents) }}</td><td data-label="Status">{{ pill(o.status) }}</td><td data-label="Pakketten">{{ o.shipments }}</td><td data-label="Retouren">{{ o.returns }}</td></tr>
   {% else %}<tr><td colspan="8">Nog geen bestellingen in het register. De webshop draait in simulatiemodus; maak een testbestelling om de werking te controleren.</td></tr>{% endfor %}</tbody></table></div>

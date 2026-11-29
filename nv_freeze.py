@@ -18,7 +18,7 @@ _TRUE = {"1", "true", "yes", "on"}
 
 # Routes (Flask-endpointnamen) die in de dashboarddatabase schrijven.
 WRITE_ENDPOINTS = frozenset({
-    "nv_promotions.update",
+    "nv_promotions.update", "nv_business.profile_save",
     "nv_manage.history_change",
     "nv_manage.integration_action",   # koppelingsstatus (research_cache); verstuurt niets naar de leverancier
     "admin_add_research_note",

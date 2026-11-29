@@ -1,0 +1,3 @@
+<nav class="nv-business-subnav" aria-label="{{ business_nav.current.label }} onderdelen" style="--group-color:{{ business_nav.current.color }}">
+{% for entry in business_nav.current['items'] %}<a href="{{ entry.href }}"{% if entry.active %} class="active" aria-current="page"{% endif %}>{{ entry.label }}</a>{% endfor %}
+</nav>

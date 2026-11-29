@@ -13,6 +13,8 @@ on:
       # 27-11-2026: ook het gecombineerde onderzoeksproces, webonderzoek, valuta en alle tests
       - 'nv_*.py'
       - 'tests/**'
+      - 'static/nv-business*'
+      - 'static/nv-retour*'
       - 'static/nv-research-job.js'
       - 'static/nv-web-discovery.js'
       - 'nv_market_search.py'
@@ -49,6 +51,8 @@ on:
       # 27-11-2026: ook het gecombineerde onderzoeksproces, webonderzoek, valuta en alle tests
       - 'nv_*.py'
       - 'tests/**'
+      - 'static/nv-business*'
+      - 'static/nv-retour*'
       - 'static/nv-research-job.js'
       - 'static/nv-web-discovery.js'
       - 'nv_market_search.py'

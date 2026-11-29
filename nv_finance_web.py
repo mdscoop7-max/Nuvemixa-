@@ -15,7 +15,7 @@ from nv_orders_store import one, rows
 
 bp = Blueprint("nv_finance", __name__)
 TABS = {"overzicht": "Overzicht", "transacties": "Transacties", "bank": "Bank & Mollie", "facturen": "Facturen",
-        "btw": "Btw & OSS", "koppelingen": "Koppelingen"}
+        "btw": "Btw & OSS/IOSS", "koppelingen": "Koppelingen", "rapportages": "Rapportages"}
 WRITE_ENDPOINTS = ("nv_finance.manual", "nv_finance.bank_import", "nv_finance.bank_category", "nv_finance.payout_simulate",
                    "nv_finance.mollie_sync", "nv_finance.invoice_create", "nv_finance.credit_create", "nv_finance.ebh_export",
                    "nv_finance.settings", "nv_finance.process", "nv_finance.bank_simulate")
@@ -25,6 +25,31 @@ def _owner():
     from nv_dashboard_manager import admin
     if not admin():
         abort(403)
+
+
+@bp.get("/dashboard/administratie/export.csv")
+def export_csv():
+    """Owner-only bookkeeping download. Test/real selection and formula safety."""
+    _owner()
+    import csv
+    import io
+    context = view(request.args)
+    if context["error"]:
+        abort(400)
+    with store.connect() as db:
+        entries = fin.entries_in(db, context["start"], context["end"], context["is_test"])
+    output = io.StringIO(newline="")
+    writer = csv.writer(output, delimiter=";")
+    columns = ("occurred_on", "kind", "state", "amount_cents", "vat_cents", "country", "order_ref", "return_ref", "invoice_ref", "description", "is_test")
+    writer.writerow(columns)
+    def cell(value):
+        if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@")):
+            return "'" + value
+        return value
+    writer.writerows([cell(e[k]) for k in columns] for e in entries)
+    mode = "test" if context["is_test"] else "echt"
+    return Response("\ufeff" + output.getvalue(), mimetype="text/csv", headers={
+        "Content-Disposition": f'attachment; filename="administratie-{mode}.csv"', "Cache-Control":"private, no-store"})
 
 
 def _test_mode():
@@ -43,18 +68,28 @@ def view(args):
     """Context voor de administratiepagina. Verwerkt eerst idempotent alle nieuwe financiële gebeurtenissen."""
     is_test = args.get("modus") == "test"
     tab = args.get("tab", "overzicht") if args.get("tab") in TABS else "overzicht"
-    kind = args.get("periode", "maand") if args.get("periode") in fin.PERIODS else "maand"
+    periods = dict(fin.PERIODS, eigen="Eigen periode")
+    kind = args.get("periode", "maand") if args.get("periode") in periods else "maand"
     try:
         ref = date.fromisoformat(args.get("datum", ""))
     except ValueError:
         ref = date.today()
     start, end = fin.period_bounds(kind, ref)
     try:
+        if kind == "eigen":
+            try:
+                start, end = date.fromisoformat(args.get("van", "")), date.fromisoformat(args.get("tot", ""))
+                if start > end or (end-start).days > 3660:
+                    raise ValueError()
+            except ValueError:
+                raise FinanceError("Kies een geldige begin- en einddatum voor de eigen periode (maximaal tien jaar).") from None
         with store.connect() as db:
             processed = fin.sync(db)
             entries = fin.entries_in(db, start, end, is_test)
             ctx = {"error": None, "processed": processed, "pl": fin.profit_and_loss(entries), "vat": fin.vat_report(entries),
-                   "series": fin.series(db, kind, ref, is_test)}
+                   "series": fin.series(db, kind, ref, is_test) if kind != "eigen" else []}
+            if kind == "eigen":
+                ctx["series"] = [dict(start=start, end=end, **{k:ctx["pl"][v] for k,v in (("omzet","netto_omzet"),("kosten","kosten"),("resultaat","resultaat"))})]
             if tab == "transacties":
                 q = args.get("q", "").strip().lower()[:60]
                 state = args.get("staat", "")
@@ -73,6 +108,8 @@ def view(args):
                     "SELECT r.id, r.amount_cents, r.status, o.order_number FROM nv_refunds r JOIN nv_orders o ON o.id = r.order_id"
                     " WHERE r.is_test = ? AND r.status IN ('bevestigd', 'handmatig_bevestigd', 'gesimuleerd') AND NOT EXISTS"
                     " (SELECT 1 FROM fin_invoices i WHERE i.source_key = 'refund:' || r.id) ORDER BY r.id DESC LIMIT 50", (1 if is_test else 0,)))
+                if args.get("soort") == "credit":
+                    ctx["invoices"] = [i for i in ctx["invoices"] if i["kind"] == "credit"]
             if tab == "btw":
                 year = str(ref.year)
                 ctx["eu_sales"] = fin.eu_distance_sales(db, year, is_test)
@@ -80,9 +117,9 @@ def view(args):
             ctx["ebh_pending"] = one(db.execute("SELECT COUNT(*) AS n FROM fin_entries WHERE is_test = 0 AND ebh_state = 'niet_geexporteerd'"
                                                 " AND state IN ('ontvangen', 'betaald', 'terugbetaald', 'bevestigd')"))["n"]
             ctx["test_count"] = one(db.execute("SELECT COUNT(*) AS n FROM fin_entries WHERE is_test = 1"))["n"]
-    except store.StoreUnavailable as exc:
+    except (store.StoreUnavailable, FinanceError) as exc:
         ctx = {"error": str(exc)}
-    ctx.update(tab=tab, tabs=TABS, is_test=is_test, periode=kind, datum=ref.isoformat(), start=start, end=end, periods=fin.PERIODS,
+    ctx.update(tab=tab, tabs=TABS, is_test=is_test, periode=kind, datum=ref.isoformat(), start=start, end=end, periods=periods,
                kinds=fin.KINDS, states=fin.STATES, manual_kinds=fin.MANUAL_KINDS, euro=fin.euro, schemes=fin.VAT_SCHEMES,
                bank_categories=fin.BANK_CATEGORIES, eu_vat=fin.EU_VAT, oss_threshold=fin.OSS_THRESHOLD_CENTS,
                connections=fin.connections(), nonce=secrets.token_urlsafe(18), q=args.get("q", ""), staat=args.get("staat", ""))

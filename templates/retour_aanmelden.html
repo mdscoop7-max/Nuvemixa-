@@ -18,19 +18,19 @@
   <main class="nvr-card">
   {% if step == 'done' %}
     <div class="nvr-heading">{{ ic('check', 'nvr-ok') }}<div><h1>Retour aangemeld</h1>
-      <p>{% if result.duplicate %}Deze retour was al aangemeld; er is niets dubbel geregistreerd.{% else %}Bedankt! Je ontvangt een bevestiging per e-mail, gevolgd door de retourinstructies.{% endif %}</p></div></div>
+      <p>{% if result.duplicate %}Deze retour was al aangemeld; er is niets dubbel geregistreerd.{% else %}Bedankt! Je aanvraag is geregistreerd. Een bevestiging is voorbereid; de retourinstructies volgen na behandeling.{% endif %}</p></div></div>
     <div class="nvr-done">
       {% for r in result.returns %}<p class="nvr-number"><span>Retournummer</span><b>{{ r.return_number }}</b></p>{% endfor %}
       {% if result.returns|length > 1 %}<p class="nvr-muted">Je producten komen van verschillende magazijnen. Daarom heb je meerdere retournummers; je krijgt per retour aparte instructies.</p>{% endif %}
       <div class="nvr-info">{{ ic('info', 'nvr-info-ic') }}<div><h2>Zo gaat het verder</h2><ul>
-        <li>{{ ic('check') }}Je ontvangt per e-mail het retouradres en (indien beschikbaar) een retourlabel.</li>
+        <li>{{ ic('check') }}Het retouradres en een eventueel retourlabel volgen na behandeling.</li>
         <li>{{ ic('check') }}Stuur het product binnen 14 dagen terug en bewaar je verzendbewijs.</li>
         <li>{{ ic('check') }}Terugbetaling binnen de wettelijke termijn van 14 kalenderdagen.</li></ul></div></div>
       <a class="nvr-button" href="{{ track_url }}">{{ ic('truck') }}Retourstatus en Track &amp; Trace volgen</a>
     </div>
   {% else %}
     <div class="nvr-heading">{{ ic('box', 'nvr-heading-ic') }}<div><h1>Product retourneren</h1>
-      <p>Vul het formulier in om je retour aan te melden. Je ontvangt daarna per e-mail de retourinstructies.</p></div></div>
+      <p>Vul het formulier in om je retour aan te melden. De retourinstructies volgen na behandeling.</p></div></div>
     {% if errors.form %}<p class="nvr-alert" role="alert">{{ errors.form }}</p>{% endif %}
     <form class="nvr-form" method="post" action="{{ url_for('nv_return_pages.return_form') }}" enctype="multipart/form-data" novalidate
           data-products-url="{{ url_for('nv_return_pages.return_products') }}">
@@ -59,9 +59,10 @@
         <div class="nvr-field"><label for="nvr-product">Welk product wil je retourneren? <span aria-hidden="true">*</span></label>
           <div class="nvr-input nvr-select">{{ ic('box') }}<select id="nvr-product" name="product" required{% if errors.product %} aria-invalid="true"{% endif %} aria-describedby="nvr-product-e">
             <option value="">{{ 'Selecteer het product' if lines else 'Selecteer het product' }}</option>
-            {% for l in lines or [] %}<option value="{{ l.id }}" data-max="{{ l.available }}"{% if form.product == l.id|string %} selected{% endif %}>{{ l.name }}</option>{% endfor %}
+            {% for l in lines or [] %}<option value="{{ l.id }}" data-max="{{ l.available }}" data-sku="{{ l.sku or '' }}" data-image="{{ l.image or '' }}"{% if form.product == l.id|string %} selected{% endif %}>{{ l.name }}</option>{% endfor %}
           </select>{{ ic('chevron', 'nvr-chev') }}</div>
           <p class="nvr-err" id="nvr-product-e" role="status">{{ errors.product or '' }}</p></div>
+        <div data-product-preview hidden><img data-product-image alt="" width="96" height="96" style="object-fit:contain"><p data-product-sku></p></div>
         <div class="nvr-field nvr-qty" data-qty{% if not (lines and (lines|selectattr('available','gt',1)|list)) %} hidden{% endif %}><label for="nvr-qty">Aantal</label>
           <div class="nvr-input nvr-select"><span class="nvr-ic nvr-qty-x" aria-hidden="true">×</span><select id="nvr-qty" name="qty">{% for n in range(1, 11) %}<option{% if form.qty == n|string %} selected{% endif %}>{{ n }}</option>{% endfor %}</select>{{ ic('chevron', 'nvr-chev') }}</div></div>
         <div class="nvr-field"><label for="nvr-reason">Reden van retour <span class="nvr-opt">(optioneel)</span></label>
@@ -70,7 +71,7 @@
           <div class="nvr-input nvr-area">{{ ic('chat') }}<textarea id="nvr-note" name="note" rows="3" maxlength="2000" placeholder="Geef eventueel een extra toelichting...">{{ form.note }}</textarea></div></div>
         <aside class="nvr-info" aria-labelledby="nvr-good">{{ ic('info', 'nvr-info-ic') }}<div><h2 id="nvr-good">Goed om te weten</h2><ul>
           <li>{{ ic('check') }}14 dagen bedenktijd na ontvangst.</li>
-          <li>{{ ic('check') }}Je ontvangt per e-mail het retouradres en (indien beschikbaar) een retourlabel.</li>
+          <li>{{ ic('check') }}Het retouradres en een eventueel retourlabel volgen na behandeling.</li>
           <li>{{ ic('check') }}Terugbetaling binnen de wettelijke termijn van 14 kalenderdagen.</li></ul></div></aside>
       </div>
       <button class="nvr-button nvr-submit" type="submit">{{ ic('return') }}Retour aanmelden</button>

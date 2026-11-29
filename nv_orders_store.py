@@ -222,6 +222,9 @@ def audit(db, actor, action, entity, entity_id="", detail=""):
 
 # ------------------------------------------------------------------ instellingen (veilige standaarden: UIT) ---------
 DEFAULT_SETTINGS = {
+    "business_name": "NUVEMIXA", "business_color": "#0878f9",
+    "business_logo": "/static/nuvemixa-logo-test.png?v=20261110-logo-test",
+    "business_legal_name": "", "business_kvk": "", "business_vat": "", "business_email": "", "business_address": "",
     "customer_emails_live": "0",       # klantmails echt versturen (anders alleen in de uitgaande wachtrij)
     "supplier_forward_live": "0",      # retouraanmeldingen echt naar leveranciers sturen
     "refunds_auto_enabled": "0",       # automatische terugbetaling via de betaalprovider

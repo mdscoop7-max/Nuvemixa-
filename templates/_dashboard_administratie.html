@@ -21,7 +21,7 @@
 
 {% if f %}
 <header class="nvo-head">
-  <nav class="nvo-tabs" aria-label="Administratie">{% for key, label in f.tabs.items() %}<a href="{{ url_for('control', section='administratie', tab=key, **mode) }}"{% if f.tab == key %} aria-current="page" class="active"{% endif %}>{{ label }}</a>{% endfor %}</nav>
+
   <nav class="nvo-tabs" aria-label="Gegevens">
     <a href="{{ url_for('control', section='administratie', tab=f.tab) }}"{% if not f.is_test %} class="active" aria-current="true"{% endif %}>Echte administratie</a>
     <a href="{{ url_for('control', section='administratie', tab=f.tab, modus='test') }}"{% if f.is_test %} class="active" aria-current="true"{% endif %}>Testomgeving ({{ f.test_count or 0 }})</a>
@@ -31,11 +31,12 @@
 {% else %}<p class="banner" style="border-color:#0f9d8a;background:#effaf6"><span class="badge echt">ECHT</span> Alleen echte boekingen. Testbestellingen en simulaties zijn volledig uitgesloten.</p>{% endif %}
 {% if f.error %}<section class="panel"><p class="notice" role="alert">{{ f.error }}</p></section>{% else %}
 
-{% if f.tab == 'overzicht' %}
+{% if f.tab in ('overzicht', 'rapportages') %}
 <section class="panel">
   <form class="nvo-toolbar" method="get" action="{{ url_for('control') }}"><input type="hidden" name="section" value="administratie"><input type="hidden" name="tab" value="overzicht">{% if f.is_test %}<input type="hidden" name="modus" value="test">{% endif %}
     <label><span class="sr-only">Periode</span><select name="periode">{% for k, v in f.periods.items() %}<option value="{{ k }}"{% if f.periode == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
-    <label><span class="sr-only">Datum</span><input type="date" name="datum" value="{{ f.datum }}"></label><button type="submit">Toon</button></form>
+    <label><span class="sr-only">Datum</span><input type="date" name="datum" value="{{ f.datum }}"></label><label>Van<input type="date" name="van" value="{{ f.start.isoformat() }}"></label><label>Tot<input type="date" name="tot" value="{{ f.end.isoformat() }}"></label><button type="submit">Toon</button></form>
+  <p><a class="nv-action" href="{{ url_for('nv_finance.export_csv', periode='eigen', van=f.start.isoformat(), tot=f.end.isoformat(), **mode) }}">Boekhouding downloaden (CSV) ↓</a></p>
   <h2>Financieel overzicht {{ f.start.strftime('%d-%m-%Y') }}{% if f.end != f.start %} t/m {{ f.end.strftime('%d-%m-%Y') }}{% endif %}</h2>
   <div class="nvo-metrics">
     <div class="nvo-metric"><span>Netto-omzet (excl. btw)</span><b>{{ money(f.pl.netto_omzet) }}</b></div>
@@ -78,7 +79,7 @@
     <label class="nvo-grow"><span class="sr-only">Zoeken</span><input type="search" name="q" value="{{ f.q }}" placeholder="Bestel-, retour-, factuur- of betaalreferentie…"></label>
     <label><span class="sr-only">Staat</span><select name="staat"><option value="">Alle staten</option>{% for k, v in f.states.items() %}<option value="{{ k }}"{% if f.staat == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
     <label><span class="sr-only">Periode</span><select name="periode">{% for k, v in f.periods.items() %}<option value="{{ k }}"{% if f.periode == k %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></label>
-    <label><span class="sr-only">Datum</span><input type="date" name="datum" value="{{ f.datum }}"></label><button type="submit">Filter</button></form>
+    <label><span class="sr-only">Datum</span><input type="date" name="datum" value="{{ f.datum }}"></label><label>Van<input type="date" name="van" value="{{ f.start.isoformat() }}"></label><label>Tot<input type="date" name="tot" value="{{ f.end.isoformat() }}"></label><button type="submit">Filter</button></form>
   <div class="admin-table-wrap"><table class="admin-table nvo-table"><thead><tr><th>Datum</th><th>Soort</th><th>Omschrijving</th><th>Referenties</th><th class="num">Bedrag</th><th class="num">Btw</th><th>Staat</th><th>Bron</th></tr></thead><tbody>
   {% for x in f.entries %}<tr><td data-label="Datum">{{ x.occurred_on }}</td><td data-label="Soort">{{ f.kinds[x.kind][0] }}</td><td data-label="Omschrijving">{{ x.description }}{% if x.counterparty %}<br><small>{{ x.counterparty }}</small>{% endif %}</td>
     <td data-label="Referenties"><small>{% for lbl, v in [('Bestelling', x.order_ref), ('Retour', x.return_ref), ('Factuur', x.invoice_ref), ('Betaling', x.payment_ref), ('Terugbet.', x.refund_ref)] if v %}{{ lbl }}: {{ v }}<br>{% endfor %}</small></td>

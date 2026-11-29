@@ -3,7 +3,7 @@
 <html lang="nl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Dashboard | NUVEMIXA</title>
+<title>{{ section_names.get(section,"Dashboard") }} | {{ business_brand.name }}</title>
 <link rel="icon" href="{{ url_for('static',filename='favicon.svg') }}">
 <style>
 :root{font-family:Inter,ui-sans-serif,system-ui,"Segoe UI",sans-serif;color:#101b35;background:#f7fbff;--blue:#0866f5;--border:#e2edf9;--muted:#61738d}
@@ -130,15 +130,16 @@
 <link rel="manifest" href="{{ url_for('static',filename='manifest.webmanifest') }}"><meta name="theme-color" content="#063cbb"><link rel="stylesheet" href="{{ url_for('static',filename='nv-control-modern-2026.css') }}?v={{ nv_static_version('nv-control-modern-2026.css') }}">
 <link rel="stylesheet" href="{{ url_for('static',filename='nv-dashboard-fixes-20261112.css') }}?v={{ nv_static_version('nv-dashboard-fixes-20261112.css') }}">
 <link rel="stylesheet" href="{{ url_for('static',filename='nv-dashboard-complete.css') }}?v={{ nv_static_version('nv-dashboard-complete.css') }}">
-<link rel="stylesheet" href="{{ url_for('static',filename='nv-dashboard-modern-20261117.css') }}?v={{ nv_static_version('nv-dashboard-modern-20261117.css') }}"><link rel="stylesheet" href="{{ url_for('static',filename='nv-search-meter.css') }}?v={{ nv_static_version('nv-search-meter.css') }}"><link rel="stylesheet" href="{{ url_for('static',filename='nv-dashboard-compact-20261118.css') }}?v={{ nv_static_version('nv-dashboard-compact-20261118.css') }}"><script src="{{ url_for('static',filename='nv-dashboard-modern-20261117.js') }}?v={{ nv_static_version('nv-dashboard-modern-20261117.js') }}" defer></script></head>
-<body class="nv-admin-ui" data-ai-state="{{ ai_status.state if ai_status else 'off' }}"><a class="nv-skip" href="#nvMain">Naar hoofdinhoud</a><div class="layout">
+<link rel="stylesheet" href="{{ url_for('static',filename='nv-dashboard-modern-20261117.css') }}?v={{ nv_static_version('nv-dashboard-modern-20261117.css') }}"><link rel="stylesheet" href="{{ url_for('static',filename='nv-search-meter.css') }}?v={{ nv_static_version('nv-search-meter.css') }}"><link rel="stylesheet" href="{{ url_for('static',filename='nv-dashboard-compact-20261118.css') }}?v={{ nv_static_version('nv-dashboard-compact-20261118.css') }}"><script src="{{ url_for('static',filename='nv-dashboard-modern-20261117.js') }}?v={{ nv_static_version('nv-dashboard-modern-20261117.js') }}" defer></script><link rel="stylesheet" href="{{ url_for('static',filename='nv-business.css') }}?v={{ nv_static_version('nv-business.css') }}"><script src="{{ url_for('static',filename='nv-business.js') }}?v={{ nv_static_version('nv-business.js') }}" defer></script></head>
+<body class="nv-admin-ui" data-ai-state="{{ ai_status.state if ai_status else 'off' }}" style="--business-accent:{{ business_brand.color }}"><a class="nv-skip" href="#nvMain">Naar hoofdinhoud</a><div class="layout">
 <aside class="sidebar nv26-sidebar" aria-label="Dashboardnavigatie">
-<a class="brand" href="/dashboard" aria-label="NUVEMIXA dashboard"><img class="nv-dashboard-logo" src="{{ url_for('static',filename='nuvemixa-logo-test.png',v='20261110-logo-test') }}" alt="NUVEMIXA" onerror="this.onerror=null;this.src='/static/logo.svg'"></a>
+<a class="brand" href="/dashboard" aria-label="NUVEMIXA dashboard"><img class="nv-dashboard-logo" src="{{ business_brand.logo }}" alt="{{ business_brand.name }}" onerror="this.onerror=null;this.src='/static/logo.svg'"></a>
 {% include "_dashboard_menu.html" %}
 <div class="side-bottom"><b>NUVEMIXA beheer</b><small>Alleen gecontroleerde gegevens worden getoond. Koppelingen volgen na inrichting.</small></div>
 </aside>
 <div class="workspace">
-<header class="topbar">{% if section == "producten" and allowed("product_view", "product_edit") %}<form class="top-search" action="{{ url_for('control') }}" method="get" role="search" aria-label="Zoeken in de beheercatalogus" data-research-search="Catalogus doorzoeken..." data-search-phases="Catalogus doorzoeken...|Resultaten voorbereiden..."><input type="hidden" name="section" value="producten"><input name="q" value="{{ search }}" type="search" maxlength="120" required placeholder="Zoek producten in beheer..." aria-label="Zoek producten in beheer"><button type="submit">Zoeken</button><p class="nv-search-progress" role="status"><span hidden></span></p></form>{% endif %}<div class="top-profile"><span>🇳🇱 Nederlands</span><span class="avatar">NV</span><div>NUVEMIXA<small>Beheerweergave</small></div></div><form class="admin-access" action="{{ url_for('admin_logout') }}" method="post"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button type="submit">Uitloggen</button></form></header>
+<header class="topbar"><a class="nv-company-switch" href="{{ url_for('control',section='bedrijfsprofiel') if is_admin else url_for('control') }}">Mijn bedrijf ({{ business_brand.name }})</a>{% if section == "producten" and allowed("product_view", "product_edit") %}<form class="top-search" action="{{ url_for('control') }}" method="get" role="search" aria-label="Zoeken in de beheercatalogus" data-research-search="Catalogus doorzoeken..." data-search-phases="Catalogus doorzoeken...|Resultaten voorbereiden..."><input type="hidden" name="section" value="producten"><input name="q" value="{{ search }}" type="search" maxlength="120" required placeholder="Zoek producten in beheer..." aria-label="Zoek producten in beheer"><button type="submit">Zoeken</button><p class="nv-search-progress" role="status"><span hidden></span></p></form>{% endif %}<div class="top-profile"><span>🇳🇱 Nederlands</span><span class="avatar">NV</span><div>{{ business_brand.name }}<small>{{ "Beheerder" if is_admin else "Medewerker" }}</small></div></div><form class="admin-access" action="{{ url_for('admin_logout') }}" method="post"><input type="hidden" name="_csrf_token" value="{{ csrf_token() }}"><button type="submit">Uitloggen</button></form></header>
+{% include "_dashboard_subnav.html" %}
 <main class="admin" id="nvMain" tabindex="-1">
 {% if staff and section == "dashboard" %}
 <section class="panel">
@@ -151,14 +152,17 @@
 </form></details></section>
 {% endif %}
 {% if section == "dashboard" %}
-{% include "_dashboard_home.html" %}
+{% if is_admin %}{% include "_dashboard_business_home.html" %}{% else %}{% include "_dashboard_home.html" %}{% endif %}
 
 {% else %}
 {% if section not in ("extra-producten", "sponsor") %}<a class="nv-blue-action nv-back" href="{{ url_for('control', section='monitoring') if report else url_for('control') }}">← Terug</a>
-{% set nv_grp = {'producten':1,'extra-producten':1,'publicatie':1,'categorieen':1,'afbeeldingen':1,'bestellingen':5,'verzendingen':5,'track-trace':5,'retourbeheer':5,'terugbetalingen':5,'leverancierskoppelingen':6,'verzendinstellingen':6,'retourinstellingen':6,'e-mailtemplates':1,'klanten':1,'klantenservice':1,'kortingen':1,'onderzoek':2,'internationaal':2,'partners':2,'concepten':2,'viral':2,'calculator':2,'statistieken':2,'sponsor':3,'seo':3,'rankfix':3,'google-shopping':3,'google-ads':3,'marketing':3,'leveranciers':6,'woocommerce':4,'administratie':4,'accountbeheer':4,'monitoring':4,'instellingen':4}.get(section,0) %}
-<header class="section-header nv-sg nv-sg-{{ nv_grp }}"><div><span class="section-kicker">{{ ['NUVEMIXA · OVERZICHT','WINKEL','ONDERZOEK','VINDBAARHEID','BEHEER','BESTELLINGEN','LEVERANCIERS'][nv_grp] }}</span><h1>{{ section_names.get(section,"Dashboard") }}</h1><p>{{ section_descriptions.get(section,"Overzicht van de huidige gegevens en beschikbare koppelingen.") }}</p></div></header>
+<header class="section-header"><div><span class="section-kicker">{{ business_nav.current.label }}</span><h1>{{ section_names.get(section,"Dashboard") }}</h1><details><summary>Uitleg</summary><p>{{ section_descriptions.get(section,"Beheer je gegevens en bekijk de beschikbare instellingen.") }}</p></details></div></header>
 {% endif %}
-{% if section == "producten" %}
+{% if section == "integraties" %}
+{% include "_dashboard_integrations.html" %}
+{% elif section in ("bedrijfsprofiel", "webshopbeheer", "beoordelingen", "beveiliging", "instellingen") %}
+{% include "_dashboard_business_settings.html" %}
+{% elif section == "producten" %}
 {% include "_dashboard_extra_producten.html" %}
 {% elif section in ("categorieen", "afbeeldingen") %}
 {% include "_dashboard_catalog.html" %}
@@ -770,15 +774,6 @@
 {% include "_dashboard_supplier_ops.html" %}
 {% elif section == "e-mailtemplates" and orders_view %}
 {% include "_dashboard_email_templates.html" %}
-{% elif section == "instellingen" %}
-<section class="panel integration"><div class="integration-icon" aria-hidden="true">⚙</div><h2>Integratiebeheer</h2>
-<p>Bekijk welke API-instellingen aanwezig zijn. Een ingestelde sleutel betekent niet dat betalingen, verzending, productpublicatie of scans werken.</p>
-<p><a class="integration-status" href="{{ url_for('admin_integrations') }}">Instellingen en veiligheidsstatus (JSON) →</a></p>
-<p><a class="integration-status" href="{{ url_for('admin_mollie_check') }}">Mollie-API controleren zonder betaling →</a></p>
-
-<p><a class="integration-status" href="{{ url_for('admin_merchant_feed_preview') }}">Interne Merchant-feed bekijken →</a></p>
-<div class="nv-action-row"><a class="nv-blue-action" href="/dashboard?section=leveranciers">Leveranciersregister →</a><a class="nv-blue-action" href="/dashboard?section=onderzoek">Productonderzoek →</a></div>
-</section>
 {% elif section == "statistieken" %}
 <section class="metrics"><div class="metric"><div class="metric-label">Catalogusproducten</div><strong class="metric-value">{{ stats.total_products }}</strong></div><div class="metric"><div class="metric-label">Categorieën</div><strong class="metric-value">{{ stats.total_categories }}</strong></div><div class="metric"><div class="metric-label">Gemarkeerde aanbiedingen</div><strong class="metric-value">{{ stats.offers }}</strong></div><div class="metric"><div class="metric-label">Gemiddelde testprijs</div><strong class="metric-value">{{ format_eur(stats.avg_price) }}</strong></div></section>
 <section class="panel panel-after"><h2>Omzet en conversie</h2><p>Nog niet meetbaar: er zijn geen geverifieerde verkoop- of analyticsgegevens aangesloten.</p></section>
@@ -810,7 +805,7 @@
 {% elif section == "google-ads" %}
 <section class="panel integration"><h2>Google Ads</h2><p>Campagnes, kosten en conversies zijn pas beschikbaar na een beveiligde accountkoppeling. Er zijn nog geen geverifieerde advertentiegegevens.</p><span class="integration-status">Geen actieve koppeling bevestigd</span><div class="nv-action-row"><a class="nv-blue-action" href="{{ url_for('admin_integrations') }}">Technische koppelstatus bekijken →</a><a class="nv-blue-action" href="/dashboard?section=marketing">Marketingoverzicht →</a></div><p>Een Google Ads-autorisatie is nog niet ingericht. Deze knoppen koppelen geen Google-account en starten geen campagnes.</p></section>
 {% elif section == "marketing" %}
-<section class="panel integration"><h2>Marketing</h2><p>Beheer de afzonderlijke marketingonderdelen zonder fictieve campagnes, omzet of klikken.</p><div class="nv-action-row"><a class="nv-blue-action" href="/dashboard?section=google-ads">Google Ads-status bekijken →</a><a class="nv-blue-action" href="/dashboard?section=google-shopping">Merchant-productcontrole bekijken →</a><a class="nv-blue-action" href="/dashboard?section=kortingen">Kortingsacties bekijken →</a></div></section>
+{% include "_dashboard_integrations.html" %}
 {% elif section == "kortingen" %}
 {% include "_dashboard_coupons.html" %}
 {% elif section == "accountbeheer" %}
