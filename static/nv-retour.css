@@ -87,5 +87,6 @@
   .nvr-submit{margin-top:24px}
 }
 @media (max-width:480px){.nvr-title{font-size:18px;gap:8px}.nvr-logo img{height:38px}.nvr-button{min-height:60px}}
+@media (max-width:360px){.nvr-top{flex-wrap:wrap;gap:8px}.nvr-logo img{max-width:100%;height:38px}.nvr-title{white-space:normal}}
 @media (prefers-reduced-motion:reduce){.nvr-body *{transition:none!important}}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}

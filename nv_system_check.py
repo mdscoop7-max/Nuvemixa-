@@ -112,8 +112,9 @@ def scan(items, categories, customer_db, integrations):
         for section in SECTIONS:
             if not set(SECTIONS[section]) <= RIGHTS.keys():
                 raise ValueError("Invalid permission map")
-        source, _, _ = current_app.jinja_env.loader.get_source(current_app.jinja_env, "_dashboard_menu.html")
-        if any(f"'{section}'" not in source for section in SECTIONS):
+        from nv_business import GROUPS
+        destinations = {entry["section"] for group in GROUPS for entry in group[4]}
+        if not SECTIONS.keys() <= destinations:
             raise ValueError("Navigation missing")
         return "works", f"{len(required)} beheerrouteverwijzingen en {len(SECTIONS)} menurechten gevonden.", ""
 
