@@ -13,6 +13,9 @@ from contextlib import contextmanager
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 
+from nv_dashboard_sync import SCHEMA as SYNC_SCHEMA
+from nv_dashboard_sync import enqueue as enqueue_dashboard
+
 SCHEMA = '''
 CREATE TABLE IF NOT EXISTS nv_settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS nv_products(id TEXT PRIMARY KEY,data TEXT NOT NULL);
@@ -71,7 +74,7 @@ def db(write=False):
     target=path();target.parent.mkdir(parents=True,exist_ok=True)
     conn=sqlite3.connect(target,timeout=15,isolation_level=None);conn.row_factory=sqlite3.Row
     conn.execute('PRAGMA busy_timeout=15000');conn.execute('PRAGMA foreign_keys=ON')
-    conn.executescript(SCHEMA)
+    conn.executescript(SCHEMA + SYNC_SCHEMA)
     try:
         conn.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
         yield conn
@@ -330,6 +333,7 @@ def create_order(lines,address,customer_id,owner,idempotency,coupon='',lang='nl'
         item_lines='\n'.join(str(p['qty'])+' × '+p.get('en_name' if en else 'name','')+' — EUR '+format(money(p['total_cents']),'.2f') for p in quote['lines'])
         body=('SIMULATION ONLY — no payment or delivery.\n' if en else 'UITSLUITEND SIMULATIE — geen betaling of levering.\n')+oid+'\n'+item_lines+'\n'+quote_text(quote,en)+'\n'+('Status: pending — not paid' if en else 'Status: pending — niet betaald')+'\n/orders/'+oid+'\n'+('This is not a tax invoice.' if en else 'Dit is geen fiscale factuur.')
         queue(c,customer_id,address['email'],'order','NUVEMIXA — '+('Simulated order' if en else 'Simulatiebestelling'),body,lang,'order:'+oid)
+        enqueue_dashboard(c,oid)
         return dict(c.execute('SELECT * FROM nv_orders WHERE id=?',(oid,)).fetchone())
 TRANSITIONS={'pending':{'paid','cancelled','failed','expired'},'paid':{'fulfilled'},'fulfilled':set(),'cancelled':set(),'failed':set(),'expired':set(),'refunded':set()}
 def transition(order_id,event_id,target):
@@ -349,6 +353,7 @@ def transition(order_id,event_id,target):
         if row['coupon_hash']:
             if target=='paid':c.execute("UPDATE nv_coupons SET state='redeemed' WHERE order_id=?",(order_id,))
             elif target in {'cancelled','failed','expired'}:c.execute("UPDATE nv_coupons SET state='available',order_id=NULL WHERE order_id=? AND state='reserved'",(order_id,))
+        enqueue_dashboard(c,order_id)
         return dict(c.execute('SELECT * FROM nv_orders WHERE id=?',(order_id,)).fetchone())
 def refund(order_id,amount,event_id):
     if not isinstance(event_id,str) or not 8<=len(event_id)<=200:raise ValueError('invalid_event')
@@ -411,4 +416,5 @@ def withdraw(order,email,customer_id=None,language='nl'):
         c.execute('INSERT INTO nv_withdrawals VALUES(?,?,?,?,?,?)',(id,order,customer_id,email,now(),'received'))
         en=language=='en';stamp=time.strftime('%Y-%m-%d %H:%M:%S UTC',time.gmtime(now()))
         queue(c,customer_id,email,'withdrawal','NUVEMIXA — '+('Withdrawal received' if en else 'Herroeping ontvangen'),id+'\n'+order+'\n'+('Received: ' if en else 'Ontvangen: ')+stamp+'\n'+('Local simulated contract; no actual refund or external email.' if en else 'Lokale simulatieovereenkomst; geen echte terugbetaling of externe e-mail.'),language,'withdrawal:'+order)
+        enqueue_dashboard(c,order,withdrawal=True)
         return id
